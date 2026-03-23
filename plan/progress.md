@@ -48,9 +48,16 @@
 - **Status:** in_progress
 - Actions taken:
   - 开始进入文档一致性与闭环检查阶段。
+  - 根据用户要求，将系统设计文档移动后的目标文件更新为 `docs/project/03-系统设计.md`。
+  - 补全正文中的完整接口清单、关键接口说明和字段校验原则。
+  - 将附录 A 从单接口示例扩展为覆盖全部核心接口的 OpenAPI 风格草案。
+  - 根据用户确认，补充后端技术选型章节，明确采用 ORM 做数据库开发。
+  - 在文档中明确风险模型文件格式、算法方案与技术实现需待算法组分析后再对齐。
 - Files created/modified:
   - `plan/task_plan.md`（updated）
+  - `plan/findings.md`（updated）
   - `plan/progress.md`（updated）
+  - `docs/project/03-系统设计.md`（updated）
 
 ## Test Results
 | Test | Input | Expected | Actual | Status |
