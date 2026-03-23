@@ -1,2 +1,11 @@
+# Agent Files
 skills/
 draft.md
+
+# Requirments
+node_modules/
+package-lock.json
+
+# Docx Files
+*.docx
+*.svg
