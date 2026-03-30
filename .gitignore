@@ -5,7 +5,12 @@ draft.md
 # Requirments
 node_modules/
 package-lock.json
+.python-version
+uv.lock
 
 # Docx Files
 *.docx
 *.svg
+
+# Data Files
+data/

@@ -1,0 +1,1884 @@
+openapi: 3.0.3
+info:
+  title: 健康保险理赔风控系统 API 主干契约
+  version: 1.0.0-mainline-draft
+  description: |
+    本文档是面向前后端联调的 OpenAPI 3.0.3 主干版契约。
+    目标是先把列表页、详情页、审核页、看板页所需的主干结构收口，
+    在不擅自发明复杂业务的前提下，提供可直接落地的请求响应骨架。
+servers:
+  - url: /
+    description: 当前项目相对路径
+x-open-questions: []
+tags:
+  - name: 元数据
+  - name: 案件
+  - name: 审核
+  - name: 看板
+  - name: 风险
+paths:
+  /api/meta/roles:
+    get:
+      tags:
+        - 元数据
+      summary: 获取角色列表
+      description: 返回前端角色切换所需的主干角色定义。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RolesResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meta/enums:
+    get:
+      tags:
+        - 元数据
+      summary: 获取枚举定义
+      description: 返回状态、风险等级、审核结果等前端需展示的枚举字典。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnumsResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/meta/fields:
+    get:
+      tags:
+        - 元数据
+      summary: 获取字段说明
+      description: 返回列表页、详情页、审核页展示时可复用的字段中文解释。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldsResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/claims:
+    get:
+      tags:
+        - 案件
+      summary: 分页查询案件列表
+      description: 支撑案件列表页与管理查询页，按案件主视角返回最新提交摘要与主状态。
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: claim_no
+          in: query
+          description: 按案件编号或来源整单号模糊查询。
+          schema:
+            type: string
+        - name: applicant_name
+          in: query
+          description: 按申请人姓名模糊查询。
+          schema:
+            type: string
+        - name: process_status
+          in: query
+          description: 按案件流程状态过滤。
+          schema:
+            $ref: '#/components/schemas/ProcessStatus'
+        - name: overall_level
+          in: query
+          description: 按最新提交综合风险等级过滤。
+          schema:
+            $ref: '#/components/schemas/RiskLevel'
+        - name: payment_status
+          in: query
+          description: 按支付状态过滤。
+          schema:
+            $ref: '#/components/schemas/PaymentStatus'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - 案件
+      summary: 创建案件和首次提交
+      description: 创建 Claim、首次 Submission 与明细，并返回创建后的主干摘要。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClaimRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimMutationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/claims/{claim_id}:
+    get:
+      tags:
+        - 案件
+      summary: 获取案件详情
+      description: |
+        支撑详情页和审核页。
+        默认返回案件主信息、最新提交、风险结果、明细列表、提交历史、审核历史与当前可执行动作。
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimDetailResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/claims/{claim_id}/resubmissions:
+    post:
+      tags:
+        - 案件
+      summary: 补件重提
+      description: 对待补件案件创建新提交版本，并返回新的提交摘要。
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResubmissionRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimMutationResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/claims/{claim_id}/payment:
+    get:
+      tags:
+        - 案件
+      summary: 获取支付结果
+      description: 返回案件当前支付状态及最近一次支付处理摘要。
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/claims/{claim_id}/notifications:
+    get:
+      tags:
+        - 案件
+      summary: 获取通知记录
+      description: 返回案件相关通知记录，供详情页查看处理反馈。
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationsResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/reviews/pending:
+    get:
+      tags:
+        - 审核
+      summary: 获取待审核案件列表
+      description: 返回待审核案件分页列表，结构与案件列表保持一致，便于审核工作台复用。
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: claim_no
+          in: query
+          description: 按案件编号或来源整单号模糊查询。
+          schema:
+            type: string
+        - name: applicant_name
+          in: query
+          description: 按申请人姓名模糊查询。
+          schema:
+            type: string
+        - name: overall_level
+          in: query
+          description: 按最新提交综合风险等级过滤。
+          schema:
+            $ref: '#/components/schemas/RiskLevel'
+        - name: review_priority
+          in: query
+          description: 按复核优先级过滤。
+          schema:
+            $ref: '#/components/schemas/ReviewPriority'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/reviews:
+    post:
+      tags:
+        - 审核
+      summary: 执行审核
+      description: |
+        审核页面仍然围绕案件和提交版本展开，但真正提交的是一组明细裁决结果。
+        系统根据这组明细裁决自动汇总 submission 的结果摘要、案件流程状态和支付处理范围。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewMutationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/claims/{claim_id}/reviews:
+    get:
+      tags:
+        - 审核
+      summary: 获取审核历史
+      description: 返回案件审核记录列表，按时间倒序排列。
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/dashboard/summary:
+    get:
+      tags:
+        - 看板
+      summary: 获取看板指标卡片
+      description: 返回管理看板顶部核心卡片数据，优先覆盖总量与待处理量。
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummaryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/dashboard/process-status-distribution:
+    get:
+      tags:
+        - 看板
+      summary: 获取案件流程状态分布
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/dashboard/line-status-distribution:
+    get:
+      tags:
+        - 看板
+      summary: 获取明细状态分布
+      description: 统计字段统一使用 line_status，来源于真实数据字段 CL_LINE_STATUS。
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/dashboard/risk-level-distribution:
+    get:
+      tags:
+        - 看板
+      summary: 获取风险等级分布
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/dashboard/payment-status-distribution:
+    get:
+      tags:
+        - 看板
+      summary: 获取支付状态分布
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DistributionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/risk/evaluate:
+    post:
+      tags:
+        - 风险
+      summary: 评估提交版本风险
+      description: |
+        输入为一次 Submission 及其明细的结构化数据。
+        输出为综合结论、多算法结果、命中规则与重点关注明细。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskEvaluateRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskEvaluateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    ClaimId:
+      name: claim_id
+      in: path
+      required: true
+      description: 案件主键标识。
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      description: 页码，从 1 开始。
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      description: 每页条数。
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    StartDate:
+      name: start_date
+      in: query
+      description: 统计开始日期，格式为 YYYY-MM-DD。
+      schema:
+        type: string
+        format: date
+    EndDate:
+      name: end_date
+      in: query
+      description: 统计结束日期，格式为 YYYY-MM-DD。
+      schema:
+        type: string
+        format: date
+
+  responses:
+    BadRequest:
+      description: 参数错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 状态冲突
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: 业务校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: 系统异常
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    BaseResponse:
+      type: object
+      required:
+        - code
+        - message
+        - request_id
+      properties:
+        code:
+          type: integer
+          description: 业务状态码，0 表示成功。
+          example: 0
+        message:
+          type: string
+          description: 响应消息。
+          example: success
+        request_id:
+          type: string
+          description: 请求追踪标识。
+          example: req_20260330_0001
+
+    ErrorResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              type: object
+              nullable: true
+              description: 错误场景下通常为空。
+              example: null
+
+    PageMeta:
+      type: object
+      required:
+        - page
+        - page_size
+        - total
+        - total_pages
+      properties:
+        page:
+          type: integer
+          description: 当前页码。
+          example: 1
+        page_size:
+          type: integer
+          description: 每页条数。
+          example: 20
+        total:
+          type: integer
+          description: 总记录数。
+          example: 128
+        total_pages:
+          type: integer
+          description: 总页数。
+          example: 7
+
+    ProcessStatus:
+      type: string
+      description: 案件流程状态。
+      enum:
+        - 待审核
+        - 待补件
+        - 已通过
+        - 已完成
+        - 已终结
+
+    DecisionSummary:
+      type: string
+      description: 案件结果摘要。
+      enum:
+        - 未决
+        - 全部通过
+        - 部分通过
+        - 全部拒付
+
+    PaymentStatus:
+      type: string
+      description: 支付状态。
+      enum:
+        - 不适用
+        - 支付中
+        - 已支付
+        - 支付失败
+
+    RiskLevel:
+      type: string
+      description: 综合风险等级。
+      enum:
+        - 低
+        - 中
+        - 高
+
+    ReviewPriority:
+      type: string
+      description: 复核优先级。
+      enum:
+        - 普通
+        - 优先复核
+        - 立即处理
+
+    ReviewBatchResult:
+      type: string
+      description: 审核批次汇总结果，由本次提交下全部明细裁决自动汇总。
+      enum:
+        - 全部通过
+        - 部分通过
+        - 全部拒付
+
+    LineDecision:
+      type: string
+      description: 明细裁决结果。
+      enum:
+        - AC
+        - RJ
+
+    NotificationStatus:
+      type: string
+      description: 通知发送状态。
+      enum:
+        - 待发送
+        - 发送成功
+        - 发送失败
+
+    ApplicantSummary:
+      type: object
+      required:
+        - applicant_name
+      properties:
+        applicant_id:
+          type: string
+          description: 申请人标识。
+        applicant_name:
+          type: string
+          description: 申请人姓名。
+        contact_phone:
+          type: string
+          description: 联系电话。
+        member_type:
+          type: string
+          description: 责任或会员类型，来源于结构化清洗结果。
+
+    ClaimLine:
+      type: object
+      required:
+        - line_id
+        - source_line_no
+        - sub_amt
+        - line_status
+      properties:
+        line_id:
+          type: string
+          description: 明细主键标识。
+        source_line_no:
+          type: string
+          description: 来源明细号，对应真实数据中的 CLLI_OID 或等价字段。
+        invoice_id:
+          type: string
+          description: 发票标识。
+        invoice_no:
+          type: string
+          description: 发票编号。
+        diag_code:
+          type: string
+          description: 诊断编码。
+        diag_desc:
+          type: string
+          description: 诊断描述。
+        prov_code:
+          type: string
+          description: 医疗机构编码。
+        prov_name:
+          type: string
+          description: 医疗机构名称。
+        prov_level:
+          type: string
+          description: 医疗机构等级。
+        ben_type:
+          type: string
+          description: 责任类型。
+        incur_date_from:
+          type: string
+          format: date
+          description: 费用发生开始日期。
+        incur_date_to:
+          type: string
+          format: date
+          description: 费用发生结束日期。
+        sub_amt:
+          type: number
+          format: float
+          description: 申报金额。
+        owner_pay_amt:
+          type: number
+          format: float
+          description: 自付金额。
+        social_pay_amt:
+          type: number
+          format: float
+          description: 社保支付金额。
+        third_party_pay_amt:
+          type: number
+          format: float
+          description: 第三方支付金额。
+        line_status:
+          type: string
+          description: API 统一字段名，来源于真实数据字段 CL_LINE_STATUS。
+          enum:
+            - AC
+            - RJ
+            - PD
+            - PV
+        line_status_text:
+          type: string
+          description: 明细状态中文说明。
+          example: 通过
+        rule_codes:
+          type: array
+          description: 已拆分的规则码列表。
+          items:
+            type: string
+        is_focus_line:
+          type: boolean
+          description: 是否被当前风险结果标记为重点关注明细。
+        focus_reason:
+          type: string
+          description: 被标记为重点关注明细的原因摘要。
+        line_risk_result:
+          $ref: '#/components/schemas/LineRiskResult'
+
+    SubmissionSummary:
+      type: object
+      required:
+        - submission_id
+        - submission_no
+        - created_at
+        - line_count
+      properties:
+        submission_id:
+          type: string
+          description: 提交版本主键。
+        submission_no:
+          type: integer
+          description: 提交版本序号，从 1 开始递增。
+        created_at:
+          type: string
+          format: date-time
+          description: 提交时间。
+        line_count:
+          type: integer
+          description: 本次提交的明细条数。
+        overall_score:
+          type: number
+          format: float
+          description: 本次提交的综合风险分数。
+        overall_level:
+          $ref: '#/components/schemas/RiskLevel'
+        summary:
+          type: string
+          description: 本次提交的风险一句话说明。
+
+    SubmissionHistoryItem:
+      allOf:
+        - $ref: '#/components/schemas/SubmissionSummary'
+        - type: object
+          properties:
+            process_status_at_submission:
+              $ref: '#/components/schemas/ProcessStatus'
+            review_result:
+              $ref: '#/components/schemas/ReviewBatchResult'
+            review_reason:
+              type: string
+              description: 对应版本审核说明；未审核时可为空。
+
+    HitRule:
+      type: object
+      required:
+        - rule_code
+        - rule_name
+      properties:
+        rule_code:
+          type: string
+          description: 规则编码。
+        rule_name:
+          type: string
+          description: 规则名称。
+        severity:
+          type: string
+          description: 风险严重程度。
+          enum:
+            - 提示
+            - 关注
+            - 高风险
+        target_level:
+          type: string
+          description: 规则作用层级。
+          enum:
+            - claim
+            - line
+        matched_line_ids:
+          type: array
+          description: 命中的重点明细标识列表。
+          items:
+            type: string
+        message:
+          type: string
+          description: 面向审核人员的简短解释。
+
+    FocusLine:
+      type: object
+      required:
+        - line_id
+        - source_line_no
+        - reason
+      properties:
+        line_id:
+          type: string
+          description: 对应 ClaimLine.line_id。
+        source_line_no:
+          type: string
+          description: 来源明细号。
+        reason:
+          type: string
+          description: 重点关注原因。
+        score:
+          type: number
+          format: float
+          description: 该明细的风险分值或优先级分值。
+        related_rule_codes:
+          type: array
+          description: 关联规则码列表。
+          items:
+            type: string
+
+    LineRiskResult:
+      type: object
+      required:
+        - line_score
+        - line_level
+        - reason_summary
+        - hit_rules
+      properties:
+        line_score:
+          type: number
+          format: float
+          description: 行级综合风险分数。
+        line_level:
+          $ref: '#/components/schemas/RiskLevel'
+        reason_summary:
+          type: string
+          description: 面向审核人员的一句话明细风险解释。
+        classifier_score:
+          type: number
+          format: float
+          description: 分类模型侧的轻量分数输出。
+        classifier_level:
+          $ref: '#/components/schemas/RiskLevel'
+        hit_rules:
+          type: array
+          description: 当前明细命中的规则列表。
+          items:
+            $ref: '#/components/schemas/HitRule'
+
+    ModelResult:
+      type: object
+      required:
+        - model_code
+        - model_name
+        - result_type
+      properties:
+        model_code:
+          type: string
+          description: 模型或规则引擎编码。
+        model_name:
+          type: string
+          description: 模型或规则引擎名称。
+        model_version:
+          type: string
+          description: 模型版本。
+        result_type:
+          type: string
+          description: 结果类型。
+          enum:
+            - 规则型
+            - 分类模型
+            - 异常检测
+            - 重复相似检测
+        target_level:
+          type: string
+          description: 结果作用层级。
+          enum:
+            - claim
+            - line
+        score:
+          type: number
+          format: float
+          description: 模型分值。
+        risk_level:
+          $ref: '#/components/schemas/RiskLevel'
+        confidence:
+          type: number
+          format: float
+          description: 置信度，取值建议为 0 到 1。
+        summary:
+          type: string
+          description: 单模型结果解释。
+        result_time:
+          type: string
+          format: date-time
+          description: 结果生成时间。
+
+    RiskResult:
+      type: object
+      required:
+        - overall_score
+        - overall_level
+        - review_priority
+        - summary
+        - model_results
+        - hit_rules
+        - focus_lines
+      properties:
+        overall_score:
+          type: number
+          format: float
+          description: 综合风险分数。
+        overall_level:
+          $ref: '#/components/schemas/RiskLevel'
+        review_priority:
+          $ref: '#/components/schemas/ReviewPriority'
+        summary:
+          type: string
+          description: 面向业务人员的一句话综合解释。
+        model_results:
+          type: array
+          description: 多算法或规则引擎结果列表。
+          items:
+            $ref: '#/components/schemas/ModelResult'
+        hit_rules:
+          type: array
+          description: 命中的规则列表。
+          items:
+            $ref: '#/components/schemas/HitRule'
+        focus_lines:
+          type: array
+          description: 重点关注明细列表。
+          items:
+            $ref: '#/components/schemas/FocusLine'
+
+    ClaimListItem:
+      type: object
+      required:
+        - claim_id
+        - claim_no
+        - applicant
+        - latest_submission
+        - process_status
+        - decision_summary
+        - payment_status
+      properties:
+        claim_id:
+          type: string
+          description: 案件主键标识。
+        claim_no:
+          type: string
+          description: 案件编号，优先用于前端展示。
+        source_claim_no:
+          type: string
+          description: 来源整单号，对应真实数据中的 CL_NO。
+        applicant:
+          $ref: '#/components/schemas/ApplicantSummary'
+        latest_submission:
+          $ref: '#/components/schemas/SubmissionSummary'
+        process_status:
+          $ref: '#/components/schemas/ProcessStatus'
+        decision_summary:
+          $ref: '#/components/schemas/DecisionSummary'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        latest_review_result:
+          $ref: '#/components/schemas/ReviewBatchResult'
+        available_actions:
+          type: array
+          description: 当前页面可直接触发的动作代码。
+          items:
+            type: string
+            enum:
+              - view_detail
+              - review
+              - resubmit
+              - view_payment
+
+    ReviewEvidence:
+      type: object
+      properties:
+        referenced_rule_codes:
+          type: array
+          description: 审核时引用的规则码列表。
+          items:
+            type: string
+        referenced_line_ids:
+          type: array
+          description: 审核时引用的重点明细标识列表。
+          items:
+            type: string
+        note:
+          type: string
+          description: 审核补充说明。
+
+    ReviewLineDecision:
+      type: object
+      required:
+        - line_id
+        - line_decision
+      properties:
+        line_id:
+          type: string
+          description: 被裁决的明细标识。
+        source_line_no:
+          type: string
+          description: 来源明细号，便于前端展示和追溯。
+        line_decision:
+          $ref: '#/components/schemas/LineDecision'
+        reject_reason:
+          type: string
+          description: 当 line_decision=RJ 时填写的拒付理由。
+        evidence_note:
+          type: string
+          description: 当前明细的补充证据说明。
+
+    Review:
+      type: object
+      required:
+        - review_id
+        - claim_id
+        - submission_id
+        - reviewer_id
+        - review_result
+        - review_time
+      properties:
+        review_id:
+          type: string
+          description: 审核记录主键。
+        claim_id:
+          type: string
+          description: 案件主键。
+        submission_id:
+          type: string
+          description: 对应提交版本主键。
+        reviewer_id:
+          type: string
+          description: 审核人员标识。
+        reviewer_name:
+          type: string
+          description: 审核人员姓名。
+        review_result:
+          $ref: '#/components/schemas/ReviewBatchResult'
+        review_reason:
+          type: string
+          description: 本次审核批次说明。
+        review_time:
+          type: string
+          format: date-time
+          description: 审核时间。
+        evidence:
+          $ref: '#/components/schemas/ReviewEvidence'
+        line_reviews:
+          type: array
+          description: 本次审核中提交的明细裁决结果列表。
+          items:
+            $ref: '#/components/schemas/ReviewLineDecision'
+
+    ClaimDetail:
+      type: object
+      required:
+        - claim_id
+        - claim_no
+        - applicant
+        - process_status
+        - decision_summary
+        - payment_status
+        - appeal_count
+        - latest_submission
+        - submission_history
+        - reviews
+        - available_actions
+      properties:
+        claim_id:
+          type: string
+          description: 案件主键标识。
+        claim_no:
+          type: string
+          description: 案件编号。
+        source_claim_no:
+          type: string
+          description: 来源整单号，对应真实数据中的 CL_NO。
+        applicant:
+          $ref: '#/components/schemas/ApplicantSummary'
+        process_status:
+          $ref: '#/components/schemas/ProcessStatus'
+        decision_summary:
+          $ref: '#/components/schemas/DecisionSummary'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        appeal_count:
+          type: integer
+          description: 补件重提次数。
+        latest_submission:
+          type: object
+          required:
+            - submission_id
+            - submission_no
+            - created_at
+            - line_count
+            - lines
+            - risk_result
+          properties:
+            submission_id:
+              type: string
+              description: 当前详情主视图对应的提交版本主键。
+            submission_no:
+              type: integer
+              description: 提交版本序号。
+            created_at:
+              type: string
+              format: date-time
+              description: 提交时间。
+            line_count:
+              type: integer
+              description: 明细条数。
+            overall_score:
+              type: number
+              format: float
+              description: 综合风险分数。
+            overall_level:
+              $ref: '#/components/schemas/RiskLevel'
+            decision_summary:
+              $ref: '#/components/schemas/DecisionSummary'
+            summary:
+              type: string
+              description: 一句话风险解释。
+            lines:
+              type: array
+              description: 当前提交版本下的明细列表。
+              items:
+                $ref: '#/components/schemas/ClaimLine'
+            risk_result:
+              $ref: '#/components/schemas/RiskResult'
+        submission_history:
+          type: array
+          description: 历史提交版本摘要列表，按 submission_no 倒序返回。
+          items:
+            $ref: '#/components/schemas/SubmissionHistoryItem'
+        reviews:
+          type: array
+          description: 案件审核历史，按时间倒序返回。
+          items:
+            $ref: '#/components/schemas/Review'
+        available_actions:
+          type: array
+          description: 当前可执行动作代码。
+          items:
+            type: string
+            enum:
+              - review
+              - resubmit
+              - view_payment
+              - view_notifications
+
+    PaymentInfo:
+      type: object
+      required:
+        - claim_id
+        - payment_status
+      properties:
+        claim_id:
+          type: string
+          description: 案件主键。
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        payment_amount:
+          type: number
+          format: float
+          description: 支付金额。
+        payment_reference:
+          type: string
+          description: 模拟支付流水号。
+        processed_at:
+          type: string
+          format: date-time
+          description: 最近一次支付处理时间。
+        failure_reason:
+          type: string
+          description: 支付失败原因。
+
+    NotificationRecord:
+      type: object
+      required:
+        - notification_id
+        - channel
+        - status
+        - created_at
+      properties:
+        notification_id:
+          type: string
+          description: 通知记录主键。
+        channel:
+          type: string
+          description: 通知渠道。
+          enum:
+            - 短信
+            - 邮件
+            - 站内消息
+        status:
+          $ref: '#/components/schemas/NotificationStatus'
+        content_summary:
+          type: string
+          description: 通知内容摘要。
+        created_at:
+          type: string
+          format: date-time
+          description: 创建时间。
+        sent_at:
+          type: string
+          format: date-time
+          description: 发送时间。
+
+    DashboardSummary:
+      type: object
+      required:
+        - total_claims
+        - pending_review_claims
+        - first_reject_rate
+        - approval_rate
+        - terminated_rate
+        - payment_success_rate
+      properties:
+        total_claims:
+          type: integer
+          description: 案件总数。
+        pending_review_claims:
+          type: integer
+          description: 待审核案件数。
+        first_reject_rate:
+          type: number
+          format: float
+          description: 初次拒绝率，取值建议为 0 到 1。
+        approval_rate:
+          type: number
+          format: float
+          description: 总体通过率，取值建议为 0 到 1。
+        terminated_rate:
+          type: number
+          format: float
+          description: 终结率，取值建议为 0 到 1。
+        payment_success_rate:
+          type: number
+          format: float
+          description: 支付成功率，取值建议为 0 到 1。
+        pending_resubmission_claims:
+          type: integer
+          description: 待补件案件数。
+        high_risk_claims:
+          type: integer
+          description: 最新提交为高风险的案件数。
+        paid_claims:
+          type: integer
+          description: 已支付案件数。
+        payment_failed_claims:
+          type: integer
+          description: 支付失败案件数。
+        total_lines:
+          type: integer
+          description: 明细总数。
+        high_risk_lines:
+          type: integer
+          description: 重点关注或高风险明细数。
+
+    DistributionItem:
+      type: object
+      required:
+        - code
+        - label
+        - count
+      properties:
+        code:
+          type: string
+          description: 分布项编码。
+        label:
+          type: string
+          description: 分布项中文名称。
+        count:
+          type: integer
+          description: 数量。
+        ratio:
+          type: number
+          format: float
+          description: 占比，取值建议为 0 到 1。
+
+    RoleItem:
+      type: object
+      required:
+        - role_code
+        - role_name
+      properties:
+        role_code:
+          type: string
+          description: 角色编码。
+          enum:
+            - entry_clerk
+            - reviewer
+            - manager
+        role_name:
+          type: string
+          description: 角色名称。
+          enum:
+            - 理赔录入人员
+            - 审核人员
+            - 管理人员
+        default_page:
+          type: string
+          description: 角色默认进入页面的前端路由代码。
+
+    EnumItem:
+      type: object
+      required:
+        - value
+        - label
+      properties:
+        value:
+          type: string
+          description: 枚举值。
+        label:
+          type: string
+          description: 中文标签。
+        description:
+          type: string
+          description: 补充说明。
+
+    FieldMeta:
+      type: object
+      required:
+        - field_name
+        - field_label
+      properties:
+        field_name:
+          type: string
+          description: API 字段名。
+        field_label:
+          type: string
+          description: 字段中文名。
+        source_field:
+          type: string
+          description: 对应真实数据或后端内部字段。
+        description:
+          type: string
+          description: 字段解释。
+
+    CreateClaimRequest:
+      type: object
+      required:
+        - operator_id
+        - applicant
+        - claim_info
+        - lines
+      properties:
+        operator_id:
+          type: string
+          description: 当前操作人标识。
+        applicant:
+          type: object
+          required:
+            - applicant_name
+          properties:
+            applicant_id:
+              type: string
+              description: 已知申请人标识；新申请人可为空。
+            applicant_name:
+              type: string
+              description: 申请人姓名。
+            contact_phone:
+              type: string
+              description: 联系电话。
+            member_type:
+              type: string
+              description: 责任或会员类型。
+        claim_info:
+          type: object
+          properties:
+            source_claim_no:
+              type: string
+              description: 来源整单号，对应真实数据中的 CL_NO。
+            incident_desc:
+              type: string
+              description: 基础案情描述。
+        lines:
+          type: array
+          minItems: 1
+          description: 首次提交的费用明细列表。
+          items:
+            $ref: '#/components/schemas/ClaimLineInput'
+
+    CreateResubmissionRequest:
+      type: object
+      required:
+        - operator_id
+        - lines
+      properties:
+        operator_id:
+          type: string
+          description: 当前操作人标识。
+        resubmission_reason:
+          type: string
+          description: 补件说明。
+        lines:
+          type: array
+          minItems: 1
+          description: 新提交版本的费用明细列表。
+          items:
+            $ref: '#/components/schemas/ClaimLineInput'
+
+    ClaimLineInput:
+      type: object
+      required:
+        - source_line_no
+        - sub_amt
+      properties:
+        source_line_no:
+          type: string
+          description: 来源明细号。
+        invoice_id:
+          type: string
+          description: 发票标识。
+        invoice_no:
+          type: string
+          description: 发票编号。
+        diag_code:
+          type: string
+          description: 诊断编码。
+        diag_desc:
+          type: string
+          description: 诊断描述。
+        prov_code:
+          type: string
+          description: 医疗机构编码。
+        prov_name:
+          type: string
+          description: 医疗机构名称。
+        prov_level:
+          type: string
+          description: 医疗机构等级。
+        ben_type:
+          type: string
+          description: 责任类型。
+        incur_date_from:
+          type: string
+          format: date
+          description: 费用发生开始日期。
+        incur_date_to:
+          type: string
+          format: date
+          description: 费用发生结束日期。
+        sub_amt:
+          type: number
+          format: float
+          description: 申报金额。
+        owner_pay_amt:
+          type: number
+          format: float
+          description: 自付金额。
+        social_pay_amt:
+          type: number
+          format: float
+          description: 社保支付金额。
+        third_party_pay_amt:
+          type: number
+          format: float
+          description: 第三方支付金额。
+        line_status:
+          type: string
+          description: API 统一字段名，来源于真实数据字段 CL_LINE_STATUS；新录入时可不传，由后端映射或补全。
+          enum:
+            - AC
+            - RJ
+            - PD
+            - PV
+        rule_codes:
+          type: array
+          description: 已拆分的规则码列表。
+          items:
+            type: string
+
+    CreateReviewRequest:
+      type: object
+      required:
+        - claim_id
+        - submission_id
+        - reviewer_id
+        - line_reviews
+      properties:
+        claim_id:
+          type: string
+          description: 案件主键。
+        submission_id:
+          type: string
+          description: 审核针对的提交版本主键。
+        reviewer_id:
+          type: string
+          description: 审核人员标识。
+        review_note:
+          type: string
+          description: 本次审核批次说明。
+        line_reviews:
+          type: array
+          minItems: 1
+          description: 本次提交下的明细裁决结果列表。前端可通过批量选择生成这组数据，再一次性提交。
+          items:
+            $ref: '#/components/schemas/ReviewLineDecision'
+        evidence:
+          $ref: '#/components/schemas/ReviewEvidence'
+
+    RiskEvaluateRequest:
+      type: object
+      required:
+        - submission
+        - lines
+      properties:
+        submission:
+          type: object
+          required:
+            - submission_id
+            - claim_id
+            - submission_no
+          properties:
+            submission_id:
+              type: string
+              description: 提交版本主键。
+            claim_id:
+              type: string
+              description: 案件主键。
+            submission_no:
+              type: integer
+              description: 提交版本序号。
+            source_claim_no:
+              type: string
+              description: 来源整单号，对应真实数据中的 CL_NO。
+            applicant:
+              $ref: '#/components/schemas/ApplicantSummary'
+            created_at:
+              type: string
+              format: date-time
+              description: 提交时间。
+        lines:
+          type: array
+          minItems: 1
+          description: 待评估的费用明细列表。
+          items:
+            $ref: '#/components/schemas/ClaimLineInput'
+
+    ClaimListData:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          description: 案件列表项数组。
+          items:
+            $ref: '#/components/schemas/ClaimListItem'
+        page:
+          $ref: '#/components/schemas/PageMeta'
+
+    ClaimListResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/ClaimListData'
+
+    ClaimMutationData:
+      type: object
+      required:
+        - claim_id
+        - claim_no
+        - process_status
+        - decision_summary
+        - payment_status
+        - latest_submission
+      properties:
+        claim_id:
+          type: string
+          description: 案件主键。
+        claim_no:
+          type: string
+          description: 案件编号。
+        process_status:
+          $ref: '#/components/schemas/ProcessStatus'
+        decision_summary:
+          $ref: '#/components/schemas/DecisionSummary'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        latest_submission:
+          $ref: '#/components/schemas/SubmissionSummary'
+
+    ClaimMutationResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/ClaimMutationData'
+
+    ClaimDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/ClaimDetail'
+
+    PaymentResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/PaymentInfo'
+
+    NotificationsData:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationRecord'
+
+    NotificationsResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/NotificationsData'
+
+    ReviewMutationData:
+      type: object
+      required:
+        - review
+        - claim_status
+      properties:
+        review:
+          $ref: '#/components/schemas/Review'
+        claim_status:
+          type: object
+          required:
+            - claim_id
+            - process_status
+            - decision_summary
+            - payment_status
+          properties:
+            claim_id:
+              type: string
+            process_status:
+              $ref: '#/components/schemas/ProcessStatus'
+            decision_summary:
+              $ref: '#/components/schemas/DecisionSummary'
+            payment_status:
+              $ref: '#/components/schemas/PaymentStatus'
+        latest_submission:
+          $ref: '#/components/schemas/SubmissionSummary'
+
+    ReviewMutationResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/ReviewMutationData'
+
+    ReviewListData:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
+
+    ReviewListResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/ReviewListData'
+
+    DashboardSummaryResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/DashboardSummary'
+
+    DistributionData:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: 分布统计结果。
+          items:
+            $ref: '#/components/schemas/DistributionItem'
+
+    DistributionResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/DistributionData'
+
+    RiskEvaluateResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              type: object
+              required:
+                - submission_risk_result
+                - lines
+              properties:
+                submission_risk_result:
+                  $ref: '#/components/schemas/RiskResult'
+                lines:
+                  type: array
+                  description: 带行级风险结果的明细列表。
+                  items:
+                    $ref: '#/components/schemas/ClaimLine'
+
+    RolesData:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleItem'
+
+    RolesResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/RolesData'
+
+    EnumsData:
+      type: object
+      required:
+        - process_statuses
+        - decision_summaries
+        - payment_statuses
+        - risk_levels
+        - review_priorities
+        - review_results
+        - line_statuses
+      properties:
+        process_statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnumItem'
+        decision_summaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnumItem'
+        payment_statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnumItem'
+        risk_levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnumItem'
+        review_priorities:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnumItem'
+        review_results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnumItem'
+        line_statuses:
+          type: array
+          description: API 统一字段名为 line_status，来源于真实数据字段 CL_LINE_STATUS。
+          items:
+            $ref: '#/components/schemas/EnumItem'
+
+    EnumsResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/EnumsData'
+
+    FieldsData:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldMeta'
+
+    FieldsResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              $ref: '#/components/schemas/FieldsData'
