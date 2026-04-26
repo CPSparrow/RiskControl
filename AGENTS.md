@@ -42,7 +42,9 @@
   </persona>
 
   <skills>
-    <planning>积极借助 planning-with-files，并在 ./plan 目录下维护长期记忆和信息。</planning>
+    <loading>除非用户明确指定，否则 AI 不应主动读取任何 skill。</loading>
+    <planning>如果需要，则借助名为 planning-with-files 的 skill，并在 ./plan 目录下维护长期记忆和信息。</planning>
+    <project_docs>项目设计文档保存在 `./docs/project`。如果需要基于现有项目继续开发，应自动读取对应文档后再开展工作。</project_docs>
   </skills>
 
   <documentation>
