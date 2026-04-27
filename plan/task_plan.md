@@ -1,107 +1,64 @@
-# Task Plan: 健康保险理赔风控系统设计
+# Task Plan: 健康保险理赔风控系统
 
 ## Goal
-基于 `docs/project/` 中既有规划与 `data/` 中新增真实数据说明，重新梳理项目文档与系统设计，识别原始假设和真实数据之间的偏差，并形成一版贴合真实数据的修订方案。
+采用 Types-First 开发范式，按六层护盾架构从 Types 层开始逐步构建后端代码，Service 层为核心业务流转。
 
 ## Current Phase
-Phase 8
+Phase 9 — Service 层完成 + 单元测试覆盖，准备微调 Claim 类型设计细节。
 
 ## Phases
 
-### Phase 1: Requirements & Discovery
-- [x] 理解用户目标：从需求分析走到系统设计
-- [x] 确认核心输入文档与已有项目文档范围
-- [x] 补充确认设计输出形式与粒度
+### Phase 1-5: 需求分析与系统设计 (2026-03)
+- [x] 需求分析、总体设计、API 设计、OpenAPI 主干版
+- [x] 基于真实数据的设计调整（整单容器 + 明细裁决）
+- [x] 多 agent 设计评审与 API 契约收口
 - **Status:** complete
 
-### Phase 2: Planning & Structure
-- [x] 明确设计文档结构
-- [x] 给出候选架构方案与推荐方案
-- [x] 固化关键设计决策
+### Phase 6: Types 层搭建 (2026-04-27)
+- [x] 核心枚举（13 个 StrEnum）
+- [x] 5 个核心实体：Claim, Submission, ClaimLine, ReviewBatch, ReviewLineDecision
+- [x] 风险结构：RiskResult, LineRiskResult, HitRule, FocusLine, ModelResult
+- [x] 风控输入：ClaimRiskInput, ClaimLineRiskInput（字段白名单类型化，防泄漏）
+- [x] 创建辅助：ClaimLineCreate
+- [x] 清理冗余字段（删除 source_line_no）
 - **Status:** complete
 
-### Phase 3: Design Drafting
-- [x] 输出总体架构设计
-- [x] 输出模块划分、核心流程与数据设计
-- [x] 输出接口设计与约束
+### Phase 7: Config / Repo / Service (2026-04-27)
+- [x] Config：Settings（max_appeal_count=2）
+- [x] Repo：7 个 Protocol 抽象接口
+- [x] Service：6 个业务模块（claim, review, risk, payment, notification, stats）
+- [x] 状态机核心逻辑（_drive_state_machine）
 - **Status:** complete
 
-### Phase 4: Review & Verification
-- [x] 检查设计与需求一致性
-- [x] 检查术语、状态机、统计口径是否闭环
-- [x] 修正文档中的歧义或遗漏
+### Phase 8: 单元测试 + 修复 (2026-04-27)
+- [x] 21 个测试用例覆盖全部 Service 模块核心链路
+- [x] 修复 >= 应为 >（两次补件后第三次拒付才终结）
+- [x] 修复 resubmit_claim 混淆 appeal_count 和 submission_no
+- [x] 修复 mock 参数和状态链
 - **Status:** complete
 
-### Phase 5: Delivery
-- [ ] 交付设计结论与文档路径
-- [ ] 给出后续详细设计或实现建议
-- **Status:** in_progress
-
-### Phase 6: Real Data Alignment
-- [x] 读取 `plan/` 中既有任务、发现和进度记录
-- [x] 读取 `docs/project/` 中项目计划、需求分析和系统设计文档
-- [x] 读取 `data/` 中真实数据说明，整理关键字段、粒度与限制
-- [x] 标记旧设计中依赖假设数据的内容
-- [x] 输出基于真实数据的文档重构方案
+### Phase 9: 前端对接准备 (2026-04-27)
+- [x] 补齐 Input 类型：CreateClaimRequest, ResubmitClaimRequest, SubmitReviewRequest
+- [x] 导出脚本：export_schema.py（JSON Schema）
+- [x] 前端速查文档：docs/frontend-types.md（类型清单 + API 路径约定）
 - **Status:** complete
 
-### Phase 7: Design Review & Evaluation
-- [x] 明确评审目标：从多个角度并行审查当前文档设计
-- [x] 拉起多个 sub agent 分别审查总体设计、API、前端可实现性、后端与算法边界
-- [x] 汇总评审结论并识别高优先级问题
-- [x] 输出正式评审文档
-- **Status:** complete
+### Phase 10: Claim 类型微调 ← NEXT
+- [ ] 评估 Claim 中可选字段的合理性和必填性
+- [ ] 确认 applicant、claim_info 在创建流程中的实际对齐情况
+- [ ] 统一 Claim 在不同场景（列表/详情/创建响应）的字段集
 
-### Phase 8: API Hardening
-- [x] 明确优先修复顺序，优先处理 API 问题
-- [x] 固定第一版 OpenAPI 采用“完整主干版”策略
-- [x] 由独立 sub agent 起草完整主干版 OpenAPI 文档
-- [x] 回收 OpenAPI 结果并检查是否足以支撑前端实现
-- **Status:** complete
-
-## Key Questions
-1. 本次系统设计的最终交付物更偏向课程文档，还是要直接服务后续编码实现？
-2. 接口粒度需要到 REST API 级别，还是只到模块职责与交互契约级别？
-3. 这轮修订是否只要求更新 `docs/project/` 三份核心文档，还是还需要同步补充 `docs/plans/` 中的设计沉淀？
-
-## Decisions Made
+## Key Decisions
 | Decision | Rationale |
 |----------|-----------|
-| 以需求分析文档为主输入开展系统设计 | 用户已明确指定基准文档 |
-| 设计过程按“架构→模块→数据→流程→接口”展开 | 与用户要求的逐步细化路径一致 |
-| 交付定位采用“课程展示 + 后续落地”双目标 | 用户已确认推荐选项，需要兼顾答辩表达与实现衔接 |
-| 不设计登录页，改为顶部导航栏角色切换 | 更符合教学演示原型，降低认证复杂度并突出角色视角差异 |
-| 暂缓前端细化，优先讨论系统整体与后端设计 | 用户已明确当前讨论重点转向整体架构和后端 |
-| 项目原有目的、员工角色和业务闭环继续保留 | 用户已明确本轮不做项目整体改向 |
-| 案件设计已进一步调整为“整单是容器，明细是裁决单位” | 页面仍围绕案件展开，但风险评估和审核裁决最终都落在明细层 |
-| `Claim -> Submission -> ClaimLine` 作为案件主数据链路 | 既能支持补件重提，也能承接真实数据里的明细层 |
-| 状态表达拆为 `process_status`、`decision_summary`、`line_status` | 便于区分流程状态、整单结果摘要和真实明细裁决状态 |
-| 额外新增一份设计调整说明文档 | 方便追踪从假设设计到真实数据驱动设计的变化 |
-| 项目文档改为“总体设计 + 算法 + 前端 + API + 后端 + 调整说明”的拆分结构 | 降低单文档耦合，便于各组按分工阅读和维护 |
-| 风险结果统一采用“综合结论 + 多算法结果 + 可解释证据”结构 | 为算法组扩展不同算法类型预留余量，也便于前后端统一展示 |
-| 本轮通过并行 sub agent 做设计评审与可实现性评估 | 提高覆盖面，并重点检查 API 是否足以支撑前端功能 |
-| API 第一轮修复采用“完整主干版 OpenAPI”策略 | 既覆盖主流程接口，也便于直接检验前端是否可接 |
-| 支付失败后保持 `process_status=已通过`，仅更新 `payment_status=支付失败` | 审核结论与支付结果分层表达，更符合当前简化闭环 |
-| 整单审核拒绝时直接将 `decision_summary` 设为 `全部拒付` | 列表摘要和详情结果更稳定，前端展示成本更低 |
-| 案件详情第一版默认只展示最新 `Submission`，历史版本仅返回摘要列表 | 兼顾补件追溯与接口复杂度，避免过早做重型版本切换接口 |
-| API 层统一使用 `line_status` 作为明细状态字段名 | 提高接口可读性，同时通过说明保留与真实字段 `CL_LINE_STATUS` 的映射关系 |
-| 风险评估基础单位下沉到 `ClaimLine` | 真实数据本身是明细行级，行级风险更贴近数据粒度与可解释性 |
-| `Submission` 风险由其下属 `ClaimLine` 风险混合汇总得到 | 兼顾整体趋势与高风险明细兜底，更适合审核场景 |
-| 行级风险结果第一版采用“半暴露”策略 | 前端保留解释性所需信息，并通过页面折叠保持界面简洁，不直接暴露全部模型内部细节 |
-| 第一版风险主接口暂不纳入“相似案例 / 聚类参考”结果 | 先收口分类模型、规则引擎、行级风险和提交级汇总，避免主接口过重 |
-| 行级风险结果第一版采用“轻量模型版”半暴露结构 | 返回行级综合结果、规则命中和轻量模型判断，但不暴露更深的模型内部细节 |
-| `dashboard/summary` 第一版固定返回核心比率指标 | 便于管理看板直接落地，也与需求文档中的统计目标保持一致 |
-| API 层采用风险结果直接内嵌方案 | `Submission` 与 `ClaimLine` 直接携带风险结果，便于前端详情页与审核页直接消费 |
-| 审核模型改为“整单视图下的明细裁决” | 审核页支持批量选择后统一裁决，系统根据全部明细结果自动汇总整单结论 |
-
-## Errors Encountered
-| Error | Attempt | Resolution |
-|-------|---------|------------|
-|       | 1       |            |
+| Types-First 而非 OpenAPI-First | 符合 develop_guide 分层顺序，Pydantic 更直观 |
+| 最小化起步 | 先写实体 + 枚举 + 风险结构，不碰 API 外壳 |
+| 按领域分组文件 | 与 API 分组自然对应，避免单文件膨胀 |
+| 风控输入独立类型 | 字段白名单由类型系统强制执行，防泄漏 |
+| 异步任务池仅占位 | RiskEvalStatus 枚举预留但当前不同步实现 |
+| Service 纯函数式 | 无类/无状态，依赖通过参数注入 Protocol |
 
 ## Notes
-- 设计文档需使用中文。
-- 当前项目为教学演示型系统，不能过度设计并发、复杂权限与真实外部集成。
-- 环境受限，不主动运行用户系统代码。
-- 当前任务重点从“抽象设计”切换为“以真实数据反推合理设计”。
-- 文档写作风格需要通俗、简洁，关键缩写和英文字段首次出现时补中文解释。
+- 当前为教学演示型系统，单线程模式。
+- 代码在 `develop/type-and-service` 分支。
+- 前端组可通过 `docs/frontend-types.md` 获取类型清单，通过 `python export_schema.py` 获取完整 JSON Schema。
