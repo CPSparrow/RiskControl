@@ -61,3 +61,21 @@ class ReviewBatch(BaseModel):
     line_reviews: list[ReviewLineDecision] = Field(
         default_factory=list, description="本次审核中提交的明细裁决结果列表"
     )
+
+
+class SubmitReviewRequest(BaseModel):
+    """审核提交的输入——前端审核页面向后端提交的明细裁决列表。
+
+    系统根据这组裁决自动汇总结果、驱动状态机、触发支付和通知。
+    """
+
+    claim_id: str = Field(description="案件主键")
+    submission_id: str = Field(description="审核针对的提交版本主键")
+    reviewer_id: str = Field(description="审核人员标识")
+    line_reviews: list[ReviewLineDecision] = Field(
+        min_length=1, description="本次提交下的明细裁决结果列表"
+    )
+    review_note: str | None = Field(default=None, description="本次审核批次说明")
+    evidence: ReviewEvidence | None = Field(
+        default=None, description="审核引用的证据信息"
+    )

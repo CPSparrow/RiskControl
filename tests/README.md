@@ -1,5 +1,15 @@
 # 单元测试
 
+## 导出前端 JSON Schema
+
+```bash
+# 在项目根目录执行，输出到 docs/schema.json
+python export_schema.py
+
+# 打印到终端查看
+python export_schema.py --stdout
+```
+
 ## 运行测试
 
 ```bash

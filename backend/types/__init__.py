@@ -7,7 +7,13 @@
 被依赖方：Config、Repo、Service、Runtime。
 """
 
-from .claim import ApplicantSummary, Claim
+from .claim import (
+    ApplicantSummary,
+    Claim,
+    ClaimInfoInput,
+    CreateClaimRequest,
+    ResubmitClaimRequest,
+)
 from .claim_line import ClaimLine, ClaimLineCreate
 from .enums import (
     DecisionSummary,
@@ -25,7 +31,7 @@ from .enums import (
 )
 from .notification import NotificationRecord
 from .payment import PaymentInfo
-from .review import ReviewBatch, ReviewEvidence, ReviewLineDecision
+from .review import ReviewBatch, ReviewEvidence, ReviewLineDecision, SubmitReviewRequest
 from .risk import FocusLine, HitRule, LineRiskResult, ModelResult, RiskResult
 from .risk_input import ClaimLineRiskInput, ClaimRiskInput
 from .submission import Submission, SubmissionHistoryItem, SubmissionSummary
@@ -36,12 +42,16 @@ __all__ = [
     "ApplicantSummary",
     "ClaimLine",
     "ClaimLineCreate",
+    "ClaimInfoInput",
+    "CreateClaimRequest",
+    "ResubmitClaimRequest",
     "Submission",
     "SubmissionSummary",
     "SubmissionHistoryItem",
     "ReviewBatch",
     "ReviewLineDecision",
     "ReviewEvidence",
+    "SubmitReviewRequest",
     "PaymentInfo",
     "NotificationRecord",
     # risk
