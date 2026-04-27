@@ -51,7 +51,7 @@ def _mock_risk_module():
 
 
 def _mock_repos():
-    """构造 create_claim 所需的最小 repo 依赖集。"""
+    """构造所有 claim 函数共同的 repo 最小集合。"""
     return {
         "claim_repo": Mock(get=Mock(return_value=None), save=Mock()),
         "submission_repo": Mock(
@@ -59,12 +59,22 @@ def _mock_repos():
             find_by_claim=Mock(return_value=[]),
             save=Mock(),
         ),
-        "claim_line_repo": Mock(
-            find_by_submission=Mock(return_value=[]),
-            save_batch=Mock(),
-        ),
-        "review_repo": Mock(find_by_claim=Mock(return_value=[])),
     }
+
+
+def _with_claim_line_repo(repos):
+    """为 create_claim / resubmit_claim 补充 claim_line_repo mock。"""
+    repos["claim_line_repo"] = Mock(
+        find_by_submission=Mock(return_value=[]),
+        save_batch=Mock(),
+    )
+    return repos
+
+
+def _with_review_repo(repos):
+    """为 get_claim_detail 补充 review_repo mock。"""
+    repos["review_repo"] = Mock(find_by_claim=Mock(return_value=[]))
+    return repos
 
 
 # ── create_claim 测试 ────────────────────────────────────
@@ -73,7 +83,7 @@ def _mock_repos():
 class TestCreateClaim:
     def test_creates_claim_with_risk_result(self):
         """创建案件 → 生成 Claim + Submission + ClaimLine + 回填风险结果。"""
-        repos = _mock_repos()
+        repos = _with_claim_line_repo(_mock_repos())
         risk = _mock_risk_module()
         lines = [
             ClaimLineCreate(sub_amt=100, diag_code="J00"),
@@ -105,7 +115,7 @@ class TestCreateClaim:
 
     def test_empty_lines_raises_error(self):
         """无明细时创建失败。"""
-        repos = _mock_repos()
+        repos = _with_claim_line_repo(_mock_repos())
         risk = _mock_risk_module()
 
         with pytest.raises(ClaimError, match="至少需要一条"):
@@ -120,7 +130,7 @@ class TestCreateClaim:
 
     def test_risk_high_triggers_focus_line(self):
         """高风险明细自动标记为重点关注。"""
-        repos = _mock_repos()
+        repos = _with_claim_line_repo(_mock_repos())
 
         def high_risk_eval(claim_input, line_inputs):
             risk_result = RiskResult(
@@ -171,8 +181,20 @@ class TestResubmitClaim:
             latest_submission=None,
             submission_history=[],
         )
-        repos = _mock_repos()
+        repos = _with_claim_line_repo(_mock_repos())
         repos["claim_repo"].get = Mock(return_value=claim)
+        repos["submission_repo"].find_by_claim = Mock(
+            return_value=[
+                Submission(
+                    submission_id="S_001",
+                    claim_id="C_001",
+                    submission_no=1,
+                    created_at=datetime.now(),
+                    line_count=1,
+                    lines=[],
+                )
+            ]
+        )
         risk = _mock_risk_module()
 
         result = resubmit_claim(
@@ -185,7 +207,7 @@ class TestResubmitClaim:
         assert result.submission_no == 2
         assert result.claim_id == "C_001"
         assert claim.process_status == ProcessStatus.PENDING_REVIEW
-        assert claim.appeal_count == 2
+        assert claim.appeal_count == 1
 
     def test_not_in_resubmission_state_raises_error(self):
         """非待补件状态不可补件。"""
@@ -198,7 +220,7 @@ class TestResubmitClaim:
             payment_status=PaymentStatus.PAID,
             appeal_count=0,
         )
-        repos = _mock_repos()
+        repos = _with_claim_line_repo(_mock_repos())
         repos["claim_repo"].get = Mock(return_value=claim)
         risk = _mock_risk_module()
 
@@ -236,7 +258,7 @@ class TestGetClaimDetail:
                 lines=[],
             )
         ]
-        repos = _mock_repos()
+        repos = _with_review_repo(_mock_repos())
         repos["claim_repo"].get = Mock(return_value=claim)
         repos["submission_repo"].find_by_claim = Mock(return_value=submissions)
 
@@ -249,7 +271,7 @@ class TestGetClaimDetail:
 
     def test_not_found_raises_error(self):
         """不存在的案件。"""
-        repos = _mock_repos()
+        repos = _with_review_repo(_mock_repos())
 
         with pytest.raises(ClaimError, match="不存在"):
             get_claim_detail(claim_id="NONEXISTENT", **repos)

@@ -89,7 +89,7 @@ def _drive_state_machine(claim: Claim, result: ReviewBatchResult) -> None:
     elif result == ReviewBatchResult.ALL_REJECTED:
         claim.decision_summary = DecisionSummary.ALL_REJECTED
         claim.appeal_count += 1
-        if claim.appeal_count >= settings.max_appeal_count:
+        if claim.appeal_count > settings.max_appeal_count:
             claim.process_status = ProcessStatus.TERMINATED
         else:
             claim.process_status = ProcessStatus.PENDING_RESUBMISSION

@@ -81,12 +81,18 @@ def make_line(line_id: str, sub_amt: float = 100.0) -> ClaimLine:
 
 def _build_repos(claim, submission, lines):
     """构造 submit_review 所需的最小 mock 依赖集。"""
+    line_map = {line.line_id: line for line in lines}
+
+    def _update_status(line_id, status):
+        line_map[line_id].line_status = status
+        return line_map[line_id]
+
     return {
         "claim_repo": Mock(get=Mock(return_value=claim), save=Mock()),
         "submission_repo": Mock(get_latest_by_claim=Mock(return_value=submission)),
         "claim_line_repo": Mock(
             find_by_submission=Mock(return_value=lines),
-            update_status=Mock(),
+            update_status=Mock(side_effect=_update_status),
         ),
         "review_repo": Mock(save=Mock()),
         "payment_repo": Mock(get_by_claim=Mock(return_value=None), save=Mock()),

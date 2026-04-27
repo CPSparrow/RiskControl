@@ -1,15 +1,5 @@
 # 单元测试
 
-## 环境准备
-
-```bash
-# 安装测试依赖
-pip install pytest
-
-# 或通过项目依赖管理器安装
-uv pip install pytest
-```
-
 ## 运行测试
 
 ```bash
@@ -32,4 +22,10 @@ pytest tests/ -x
 
 # 显示 print 和详细追溯
 pytest tests/ -v -s --tb=long
+
+# 适合 CI 的输出
+pytest tests/ --junitxml=test-report.xml
+
+# 输出为 html
+ pytest tests/ --html=test-report.html
 ```

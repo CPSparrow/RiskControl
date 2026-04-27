@@ -169,7 +169,8 @@ def resubmit_claim(
 
     submission_id = _generate_id("S")
     now = datetime.now()
-    new_submission_no = claim.appeal_count + 1
+    existing = submission_repo.find_by_claim(claim_id)
+    new_submission_no = len(existing) + 1
 
     claim_lines = _assemble_claim_lines(lines)
     submission = Submission(
