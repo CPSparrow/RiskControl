@@ -188,7 +188,6 @@ def resubmit_claim(
     submission.risk_result = risk_result[0]
     _fill_risk_results(claim_lines, risk_result)
 
-    claim.appeal_count = new_submission_no
     claim.process_status = ProcessStatus.PENDING_REVIEW
     claim.decision_summary = DecisionSummary.UNDECIDED
 
