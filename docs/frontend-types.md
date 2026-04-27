@@ -3,6 +3,28 @@
 以下类型定义在 `backend/types/` 中，完整定义请用 `python export_schema.py` 导出 JSON Schema，
 或直接查看对应 `.py` 文件中的 Pydantic 类。
 
+## API 路径约定
+
+所有 API 统一使用 `/api/v1/` 前缀，资源名与类型模块对应：
+
+| 方法 | 路径 | 请求体 | 响应数据 |
+|------|------|--------|----------|
+| GET | `/api/v1/claims` | — | `list[Claim]`（含分页） |
+| POST | `/api/v1/claims` | `CreateClaimRequest` | `Claim` |
+| GET | `/api/v1/claims/{claim_id}` | — | `Claim`（含详情） |
+| POST | `/api/v1/claims/{claim_id}/resubmissions` | `ResubmitClaimRequest` | `Claim` |
+| GET | `/api/v1/claims/{claim_id}/payment` | — | `PaymentInfo` |
+| GET | `/api/v1/claims/{claim_id}/notifications` | — | `list[NotificationRecord]` |
+| GET | `/api/v1/reviews/pending` | — | `list[Claim]`（待审核） |
+| POST | `/api/v1/reviews` | `SubmitReviewRequest` | `ReviewBatch` |
+| GET | `/api/v1/reviews/{claim_id}` | — | `list[ReviewBatch]` |
+| POST | `/api/v1/risk/evaluate` | — | `RiskResult` |
+| GET | `/api/v1/dashboard/summary` | — | 看板指标 |
+| GET | `/api/v1/dashboard/distributions` | — | 分布统计 |
+| GET | `/api/v1/meta/enums` | — | 枚举字典 |
+| GET | `/api/v1/meta/roles` | — | 角色列表 |
+| GET | `/api/v1/meta/fields` | — | 字段中文解释 |
+
 ## 接口响应数据（GET 返回）
 
 | 类型 | 文件 | 用途 |
