@@ -1,9 +1,5 @@
 # 单元测试
 
-## 前端数据契约
-
-前端用到的全部类型定义见 [`docs/frontend-types.md`](../docs/frontend-types.md)，按页面分组（列表页/详情页/录入页/审核页/补件页）。
-
 ## 导出前端 JSON Schema
 
 ```bash
