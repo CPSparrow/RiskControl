@@ -18,5 +18,5 @@ analyse_data/
 # Python temp files
 __pycache__/
 
-# test result folder
-test_report/
+# database
+*.db
