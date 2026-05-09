@@ -38,9 +38,7 @@ def login(
     if record.status != AccountStatus.ENABLED:
         raise AuthError("账户已被禁用", code="ACCOUNT_DISABLED")
 
-    if not bcrypt.checkpw(
-        request.password.encode(), record.password_hash.encode()
-    ):
+    if not bcrypt.checkpw(request.password.encode(), record.password_hash.encode()):
         raise AuthError("用户名或密码错误", code="INVALID_CREDENTIALS")
 
     return LoginResponse(
@@ -67,14 +65,10 @@ def change_password(
     if record is None:
         raise AuthError("账户不存在", code="ACCOUNT_NOT_FOUND")
 
-    if not bcrypt.checkpw(
-        request.old_password.encode(), record.password_hash.encode()
-    ):
+    if not bcrypt.checkpw(request.old_password.encode(), record.password_hash.encode()):
         raise AuthError("旧密码不正确", code="INVALID_OLD_PASSWORD")
 
     account_repo.update_password_hash(
         account_id,
-        bcrypt.hashpw(
-            request.new_password.encode(), bcrypt.gensalt()
-        ).decode(),
+        bcrypt.hashpw(request.new_password.encode(), bcrypt.gensalt()).decode(),
     )

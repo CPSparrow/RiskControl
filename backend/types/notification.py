@@ -15,6 +15,7 @@ class NotificationRecord(BaseModel):
     """通知记录——系统发送给申请人的结果通知。"""
 
     notification_id: str = Field(description="通知记录主键")
+    claim_id: str | None = Field(default=None, description="关联案件主键")
     channel: str = Field(description="通知渠道：短信/邮件/站内消息")
     status: NotificationStatus = Field(description="通知发送状态")
     content_summary: str | None = Field(default=None, description="通知内容摘要")

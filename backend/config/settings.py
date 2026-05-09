@@ -15,8 +15,14 @@ class Settings(BaseModel):
     max_appeal_count: int = 2
     """补件次数上限。达到此次数后再次全部拒付则案件终结。"""
 
-    database_url: str = "sqlite:///riskcontrol.db"
-    """数据库连接地址，默认使用项目根目录下的 SQLite 文件。"""
+    database_url: str = "sqlite:///data/riskcontrol.db"
+    """数据库连接地址。SQLite 文件统一存放在项目根目录下的 data/ 目录。"""
+
+    default_admin_username: str = "admin"
+    """系统首次启动时自动创建的默认管理员用户名。"""
+
+    default_admin_password: str = "admin123"
+    """系统首次启动时自动创建的默认管理员密码。建议首次使用后修改。"""
 
 
 settings = Settings()

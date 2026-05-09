@@ -12,8 +12,8 @@ uv.lock
 *.docx
 *.svg
 
-# Data Files
-data/
+# Dataset Files
+analyse_data/
 
 # Python temp files
 __pycache__/

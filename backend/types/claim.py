@@ -36,9 +36,7 @@ class Claim(BaseModel):
         default=None, description="来源整单号，对应真实数据中的 CL_NO"
     )
     applicant: ApplicantSummary = Field(description="申请人信息")
-    created_by: str | None = Field(
-        default=None, description="案件创建人 account_id"
-    )
+    created_by: str | None = Field(default=None, description="案件创建人 account_id")
     process_status: ProcessStatus = Field(description="案件流程状态")
     decision_summary: DecisionSummary = Field(
         description="案件结果摘要，由明细裁决自动汇总"

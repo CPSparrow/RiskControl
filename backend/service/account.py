@@ -34,6 +34,7 @@ def _hash_password(password: str) -> str:
 
 def _generate_id(prefix: str) -> str:
     from datetime import datetime
+
     return f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
 
 
@@ -49,9 +50,7 @@ def create_account(
     """
     existing = account_repo.find_by_username(request.username)
     if existing is not None:
-        raise AccountError(
-            f"用户名 {request.username} 已被占用", code="USERNAME_TAKEN"
-        )
+        raise AccountError(f"用户名 {request.username} 已被占用", code="USERNAME_TAKEN")
 
     if request.role == AccountRole.MANAGER:
         manager_count = account_repo.count_by_role(AccountRole.MANAGER)
@@ -106,9 +105,7 @@ def reset_password(
     if target is None:
         raise AccountError(f"账户 {account_id} 不存在", code="ACCOUNT_NOT_FOUND")
 
-    account_repo.update_password_hash(
-        account_id, _hash_password(request.new_password)
-    )
+    account_repo.update_password_hash(account_id, _hash_password(request.new_password))
 
 
 def update_status(
