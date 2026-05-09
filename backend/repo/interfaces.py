@@ -9,7 +9,14 @@ from typing import Protocol
 from ..types.account import Account, AccountWithHash
 from ..types.claim import Claim
 from ..types.claim_line import ClaimLine
-from ..types.enums import AccountRole, AccountStatus, LineStatus, PaymentStatus, ProcessStatus, RiskLevel
+from ..types.enums import (
+    AccountRole,
+    AccountStatus,
+    LineStatus,
+    PaymentStatus,
+    ProcessStatus,
+    RiskLevel,
+)
 from ..types.notification import NotificationRecord
 from ..types.payment import PaymentInfo
 from ..types.review import ReviewBatch, ReviewLineDecision

@@ -133,6 +133,8 @@ def create_claim(
 
     claim_repo.save(claim)
     submission_repo.save(submission)
+    for cl in claim_lines:
+        cl.submission_id = submission_id
     claim_line_repo.save_batch(claim_lines)
 
     claim.latest_submission = SubmissionSummary(
@@ -199,6 +201,8 @@ def resubmit_claim(
 
     claim_repo.save(claim)
     submission_repo.save(submission)
+    for cl in claim_lines:
+        cl.submission_id = submission_id
     claim_line_repo.save_batch(claim_lines)
 
     claim.latest_submission = SubmissionSummary(

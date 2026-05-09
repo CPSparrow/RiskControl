@@ -8,12 +8,32 @@
 |----|------|------|----------|
 | **Types** | `backend/types/` | Pydantic Schema、枚举，数据的"绝对真理" | 无（根） |
 | **Config** | `backend/config/` | 环境变量、常量、开关 | → Types |
-| **Repo** | `backend/repo/` | 数据持久化接口（Protocol），禁止泄漏 SQL | → Types, Config |
+| **Repo** | `backend/repo/` | 数据持久化接口（Protocol）+ SQLAlchemy 实现 | → Types, Config |
 | **Service** | `backend/service/` | 纯业务逻辑，与 HTTP/DB 解耦 | → Types, Config, Repo |
 | **Runtime** | `backend/runtime/` | FastAPI 路由、请求/响应适配 | → 所有下层 |
 | **UI** | （本项目不涉及） | 前端 | - |
 
 依赖方向：**只能向前，不能向后**。
+
+## 数据目录约定
+
+所有由系统运行时读取和写入的数据库文件统一存放在项目根目录下的 **`./data/`** 目录中。
+
+- 默认数据库路径：`data/riskcontrol.db`（可在 `config/settings.py` 中修改 `database_url`）
+- `data/` 目录下的 `.gitignore` 排除了所有 `*.db` 文件，数据库不纳入版本管理
+
+## 首次启动
+
+系统首次启动时自动创建默认管理员账户：
+- 用户名：`admin`
+- 密码：`admin123`
+- 可通过 `config/settings.py` 中的 `default_admin_username` / `default_admin_password` 修改
+
+调用 `seed_default_admin()` 即可（在 `backend/repo/database.py` 中定义）。
+
+## 数据库表结构 (accounts)
+
+参见各数据域的 Repo 实现文件（`backend/repo/impl/account.py` 中的 ORM 模型定义）。
 
 ## 数据域文档索引
 

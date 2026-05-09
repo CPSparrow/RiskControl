@@ -38,16 +38,12 @@ def _make_account(
         display_name="王五",
         role=role,
         status=status,
-        password_hash=bcrypt.hashpw(
-            password.encode(), bcrypt.gensalt()
-        ).decode(),
+        password_hash=bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(),
     )
     return account, record
 
 
-def _mock_account_repo(
-    *, find_by_username_return=None, get_return=None
-):
+def _mock_account_repo(*, find_by_username_return=None, get_return=None):
     """构造 AccountRepo mock。"""
     return Mock(
         get=Mock(return_value=get_return),
@@ -103,9 +99,7 @@ class TestLogin:
 class TestChangePassword:
     def test_change_password_success(self):
         account, record = _make_account()
-        repo = _mock_account_repo(
-            find_by_username_return=record, get_return=account
-        )
+        repo = _mock_account_repo(find_by_username_return=record, get_return=account)
 
         change_password(
             account_repo=repo,
@@ -119,9 +113,7 @@ class TestChangePassword:
 
     def test_change_password_wrong_old_password(self):
         account, record = _make_account(password="correct")
-        repo = _mock_account_repo(
-            find_by_username_return=record, get_return=account
-        )
+        repo = _mock_account_repo(find_by_username_return=record, get_return=account)
 
         with pytest.raises(AuthError, match="旧密码不正确"):
             change_password(

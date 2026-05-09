@@ -20,6 +20,7 @@ class ClaimLine(BaseModel):
     """
 
     line_id: str = Field(description="明细主键标识")
+    submission_id: str | None = Field(default=None, description="所属提交版本标识")
     sub_amt: float = Field(description="申报金额")
     line_status: LineStatus = Field(
         description="API 统一字段名，来源于真实数据字段 CL_LINE_STATUS"

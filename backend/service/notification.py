@@ -35,6 +35,7 @@ def send_notification(
 
     notification = NotificationRecord(
         notification_id=_generate_id("N"),
+        claim_id=claim.claim_id,
         channel="站内消息",
         status=NotificationStatus.SUCCESS,
         content_summary="；".join(content_parts),

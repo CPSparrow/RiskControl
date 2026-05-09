@@ -28,6 +28,7 @@ class AccountWithHash(Account):
     """含密码哈希的完整账户记录——仅 Repo 层内部使用，不对外暴露。"""
 
     password_hash: str = Field(description="bcrypt 密码哈希")
+    created_by: str | None = Field(default=None, description="创建者 account_id")
 
 
 class LoginRequest(BaseModel):
