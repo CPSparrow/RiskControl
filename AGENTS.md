@@ -16,7 +16,7 @@
     2. `./docs/agent_guide/develop_guide.md` 是具体开发分层的规范/指导，规定了代码文件的宏观组织方式
     3. `./docs/agent_guide/code_style.md` 是宏观的代码风格指导，用于 code review 时作为参考
     </docs>
-    <backend>具体的后端代码应放在 ./backend 目录下（目前已有空文件）。</backend>
+    <backend>具体的后端代码应放在 ./backend 目录下。</backend>
   </project_paths>
 
   <skills>
