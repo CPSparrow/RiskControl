@@ -30,7 +30,7 @@ from backend.types.submission import Submission
 def _mock_risk_module():
     """返回一个返回固定安全结果的 RiskEvalPort mock。"""
 
-    def evaluate(claim_input, line_inputs):
+    def evaluate(_, line_inputs):
         risk_result = RiskResult(
             overall_score=20,
             overall_level=RiskLevel.LOW,
@@ -132,7 +132,7 @@ class TestCreateClaim:
         """高风险明细自动标记为重点关注。"""
         repos = _with_claim_line_repo(_mock_repos())
 
-        def high_risk_eval(claim_input, line_inputs):
+        def high_risk_eval(_, line_inputs):
             risk_result = RiskResult(
                 overall_score=90,
                 overall_level=RiskLevel.HIGH,
