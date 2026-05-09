@@ -93,7 +93,7 @@ class TestCreateClaim:
         result = create_claim(
             applicant=ApplicantSummary(applicant_name="张三"),
             source_claim_no=None,
-            operator_id="OP001",
+            created_by="OP001",
             lines=lines,
             risk=risk,
             **repos,
@@ -122,7 +122,7 @@ class TestCreateClaim:
             create_claim(
                 applicant=ApplicantSummary(applicant_name="张三"),
                 source_claim_no=None,
-                operator_id="OP001",
+                created_by="OP001",
                 lines=[],
                 risk=risk,
                 **repos,
@@ -155,7 +155,7 @@ class TestCreateClaim:
         result = create_claim(
             applicant=ApplicantSummary(applicant_name="李四"),
             source_claim_no=None,
-            operator_id="OP001",
+            created_by="OP001",
             lines=lines,
             risk=risk,
             **repos,
@@ -199,6 +199,7 @@ class TestResubmitClaim:
 
         result = resubmit_claim(
             claim_id="C_001",
+            created_by="OP001",
             lines=[ClaimLineCreate(sub_amt=150)],
             risk=risk,
             **repos,
@@ -227,6 +228,7 @@ class TestResubmitClaim:
         with pytest.raises(ClaimError, match="不允许补件"):
             resubmit_claim(
                 claim_id="C_001",
+                created_by="OP001",
                 lines=[ClaimLineCreate(sub_amt=100)],
                 risk=risk,
                 **repos,

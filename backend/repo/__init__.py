@@ -8,6 +8,7 @@
 """
 
 from .interfaces import (
+    AccountRepo,
     ClaimLineRepo,
     ClaimRepo,
     DashboardRepo,
@@ -18,6 +19,7 @@ from .interfaces import (
 )
 
 __all__ = [
+    "AccountRepo",
     "ClaimRepo",
     "SubmissionRepo",
     "ClaimLineRepo",

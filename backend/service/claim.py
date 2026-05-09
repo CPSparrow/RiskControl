@@ -18,6 +18,7 @@ from ..types.enums import (
     RiskLevel,
 )
 from ..types.risk import RiskLevel as RiskLevelEnum
+from ..types.risk import LineRiskResult, RiskResult
 from ..types.submission import Submission, SubmissionHistoryItem, SubmissionSummary
 from .risk import RiskEvalPort, evaluate_submission_risk
 
@@ -65,7 +66,7 @@ def _assemble_claim_lines(
 
 def _fill_risk_results(
     lines: list[ClaimLine],
-    risk_result: tuple[object, list[object]] | None,
+    risk_result: tuple[RiskResult, list[LineRiskResult]] | None,
 ) -> None:
     """将风险模块返回的结果回填到 ClaimLine 实体上。"""
     if risk_result is None:
@@ -86,7 +87,7 @@ def create_claim(
     *,
     applicant: ApplicantSummary,
     source_claim_no: str | None,
-    operator_id: str,
+    created_by: str,
     lines: list[ClaimLineCreate],
 ) -> Claim:
     """创建案件和首次提交，调用风险模块并回填结果。
@@ -105,6 +106,7 @@ def create_claim(
         claim_no=claim_id,
         source_claim_no=source_claim_no,
         applicant=applicant,
+        created_by=created_by,
         process_status=ProcessStatus.PENDING_REVIEW,
         decision_summary=DecisionSummary.UNDECIDED,
         payment_status=PaymentStatus.NOT_APPLICABLE,
@@ -118,6 +120,7 @@ def create_claim(
         claim_id=claim_id,
         submission_no=1,
         created_at=now,
+        created_by=created_by,
         line_count=len(claim_lines),
         lines=claim_lines,
     )
@@ -136,6 +139,7 @@ def create_claim(
         submission_id=submission_id,
         submission_no=1,
         created_at=now,
+        created_by=created_by,
         line_count=len(claim_lines),
         overall_score=submission.risk_result.overall_score,
         overall_level=submission.risk_result.overall_level,
@@ -152,6 +156,7 @@ def resubmit_claim(
     risk: RiskEvalPort,
     *,
     claim_id: str,
+    created_by: str,
     lines: list[ClaimLineCreate],
 ) -> Submission:
     """对待补件案件创建新提交版本。
@@ -178,6 +183,7 @@ def resubmit_claim(
         claim_id=claim_id,
         submission_no=new_submission_no,
         created_at=now,
+        created_by=created_by,
         line_count=len(claim_lines),
         lines=claim_lines,
     )
@@ -199,6 +205,7 @@ def resubmit_claim(
         submission_id=submission_id,
         submission_no=new_submission_no,
         created_at=now,
+        created_by=created_by,
         line_count=len(claim_lines),
         overall_score=submission.risk_result.overall_score,
         overall_level=submission.risk_result.overall_level,

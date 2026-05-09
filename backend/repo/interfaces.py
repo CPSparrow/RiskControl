@@ -6,13 +6,58 @@
 
 from typing import Protocol
 
+from ..types.account import Account, AccountWithHash
 from ..types.claim import Claim
 from ..types.claim_line import ClaimLine
-from ..types.enums import LineStatus, PaymentStatus, ProcessStatus, RiskLevel
+from ..types.enums import AccountRole, AccountStatus, LineStatus, PaymentStatus, ProcessStatus, RiskLevel
 from ..types.notification import NotificationRecord
 from ..types.payment import PaymentInfo
 from ..types.review import ReviewBatch, ReviewLineDecision
 from ..types.submission import Submission
+
+
+class AccountRepo(Protocol):
+    """账户数据访问接口。"""
+
+    def get(self, account_id: str) -> Account | None:
+        """按主键获取账户（不含密码哈希）。"""
+        ...
+
+    def find_by_username(self, username: str) -> AccountWithHash | None:
+        """按用户名查询完整记录（含密码哈希），用于登录校验。"""
+        ...
+
+    def find(
+        self,
+        *,
+        role: AccountRole | None = None,
+        status: AccountStatus | None = None,
+        query: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> tuple[list[Account], int]:
+        """分页查询账户列表，支持按角色/状态过滤和关键词搜索。"""
+        ...
+
+    def save(self, account: AccountWithHash) -> Account:
+        """保存或更新账户。"""
+        ...
+
+    def delete(self, account_id: str) -> None:
+        """删除账户，同时将外键引用置空。"""
+        ...
+
+    def update_password_hash(self, account_id: str, password_hash: str) -> None:
+        """更新密码哈希。"""
+        ...
+
+    def update_status(self, account_id: str, status: AccountStatus) -> None:
+        """切换账户启用/禁用状态。"""
+        ...
+
+    def count_by_role(self, role: AccountRole) -> int:
+        """按角色统计账户数量（用于确保管理员唯一）。"""
+        ...
 
 
 class ClaimRepo(Protocol):

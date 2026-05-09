@@ -118,3 +118,18 @@ class RiskEvalStatus(StrEnum):
     EVALUATING = "评估中"
     COMPLETED = "已完成"
     FAILED = "评估失败"
+
+
+class AccountRole(StrEnum):
+    """账户角色——创建时确定，后续不可变更。"""
+
+    ENTRY_CLERK = "entry_clerk"
+    REVIEWER = "reviewer"
+    MANAGER = "manager"
+
+
+class AccountStatus(StrEnum):
+    """账户状态——启用或禁用。禁用的账户无法登录。"""
+
+    ENABLED = "启用"
+    DISABLED = "禁用"

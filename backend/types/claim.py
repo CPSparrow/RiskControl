@@ -36,6 +36,9 @@ class Claim(BaseModel):
         default=None, description="来源整单号，对应真实数据中的 CL_NO"
     )
     applicant: ApplicantSummary = Field(description="申请人信息")
+    created_by: str | None = Field(
+        default=None, description="案件创建人 account_id"
+    )
     process_status: ProcessStatus = Field(description="案件流程状态")
     decision_summary: DecisionSummary = Field(
         description="案件结果摘要，由明细裁决自动汇总"
@@ -60,9 +63,11 @@ class ClaimInfoInput(BaseModel):
 
 
 class CreateClaimRequest(BaseModel):
-    """创建案件的完整输入——跨 Claim + Submission + ClaimLine 的复合请求体。"""
+    """创建案件的完整输入——跨 Claim + Submission + ClaimLine 的复合请求体。
 
-    operator_id: str = Field(description="当前操作人标识")
+    操作人身份由 Runtime 层从 session 获取后传入 Service，不在此处暴露。
+    """
+
     applicant: ApplicantSummary = Field(
         description="申请人信息，applicant_id 为空则由系统生成"
     )
@@ -75,9 +80,11 @@ class CreateClaimRequest(BaseModel):
 
 
 class ResubmitClaimRequest(BaseModel):
-    """补件重提的输入——对待补件案件创建新提交版本。"""
+    """补件重提的输入——对待补件案件创建新提交版本。
 
-    operator_id: str = Field(description="当前操作人标识")
+    操作人身份由 Runtime 层从 session 获取后传入 Service，不在此处暴露。
+    """
+
     lines: list[ClaimLineCreate] = Field(
         min_length=1, description="新提交版本的费用明细列表"
     )

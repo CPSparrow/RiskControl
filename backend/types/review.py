@@ -67,11 +67,11 @@ class SubmitReviewRequest(BaseModel):
     """审核提交的输入——前端审核页面向后端提交的明细裁决列表。
 
     系统根据这组裁决自动汇总结果、驱动状态机、触发支付和通知。
+    审核人员身份由 Runtime 层从 session 获取后传入 Service，不在此处暴露。
     """
 
     claim_id: str = Field(description="案件主键")
     submission_id: str = Field(description="审核针对的提交版本主键")
-    reviewer_id: str = Field(description="审核人员标识")
     line_reviews: list[ReviewLineDecision] = Field(
         min_length=1, description="本次提交下的明细裁决结果列表"
     )
