@@ -24,5 +24,11 @@ class Settings(BaseModel):
     default_admin_password: str = "admin123"
     """系统首次启动时自动创建的默认管理员密码。建议首次使用后修改。"""
 
+    port: int = 12354
+    """服务监听端口，可通过环境变量 PORT 覆盖。"""
+
+    host: str = "0.0.0.0"
+    """服务监听地址，可通过环境变量 HOST 覆盖。"""
+
 
 settings = Settings()
