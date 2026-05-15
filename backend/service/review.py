@@ -1,20 +1,19 @@
 """Service 层 — 审核裁决
 
 处理审核人员对提交版本下的明细执行裁决、自动汇总整单结果、
-驱动案件状态机、触发支付和发送通知。
+驱动案件状态机。
 
-依赖: Types, Config, Repo, service.payment, service.notification
+依赖: Types, Config, Repo
 """
 
 from collections import Counter
 from datetime import datetime
 
 from ..config.settings import settings
+from ..config.utils import generate_id
 from ..repo.interfaces import (
     ClaimLineRepo,
     ClaimRepo,
-    NotificationRepo,
-    PaymentRepo,
     ReviewRepo,
     SubmissionRepo,
 )
@@ -28,8 +27,6 @@ from ..types.enums import (
     ReviewBatchResult,
 )
 from ..types.review import ReviewBatch, ReviewLineDecision
-from .notification import send_notification
-from .payment import process_payment
 
 
 class ReviewError(Exception):
@@ -39,10 +36,6 @@ class ReviewError(Exception):
         self.message = message
         self.code = code
         super().__init__(message)
-
-
-def _generate_id(prefix: str) -> str:
-    return f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
 
 
 def _aggregate_result(
@@ -100,8 +93,6 @@ def submit_review(
     submission_repo: SubmissionRepo,
     claim_line_repo: ClaimLineRepo,
     review_repo: ReviewRepo,
-    payment_repo: PaymentRepo,
-    notification_repo: NotificationRepo,
     *,
     claim_id: str,
     submission_id: str,
@@ -112,7 +103,9 @@ def submit_review(
     """对指定提交版本执行审核裁决。
 
     审核页面围绕案件和提交版本展开，真正提交的是一组明细裁决结果。
-    系统根据这组裁决自动汇总结果、驱动状态机、触发支付和通知。
+    系统根据这组裁决自动汇总结果并驱动状态机。
+
+    返回审核批次结果，由 Runtime 层据此编排后续的支付和通知动作。
     """
     claim = claim_repo.get(claim_id)
     if claim is None:
@@ -135,14 +128,10 @@ def submit_review(
                 f"明细 {d.line_id} 不在提交 {submission_id} 中",
                 code="LINE_NOT_IN_SUBMISSION",
             )
-        if d.line_decision == LineDecision.RJ and not d.reject_reason:
-            raise ReviewError(
-                f"明细 {d.line_id} 被拒付但未填写理由", code="REJECT_REASON_REQUIRED"
-            )
 
     result = _aggregate_result(decisions, len(lines))
 
-    review_id = _generate_id("R")
+    review_id = generate_id("R")
     now = datetime.now()
     review = ReviewBatch(
         review_id=review_id,
@@ -164,22 +153,6 @@ def submit_review(
 
     _drive_state_machine(claim, result)
     claim_repo.save(claim)
-
-    if result in (ReviewBatchResult.ALL_APPROVED, ReviewBatchResult.PARTIALLY_APPROVED):
-        process_payment(
-            claim_repo=claim_repo,
-            claim_line_repo=claim_line_repo,
-            payment_repo=payment_repo,
-            claim_id=claim_id,
-            submission_id=submission_id,
-        )
-
-    send_notification(
-        notification_repo=notification_repo,
-        claim=claim,
-        event_type="审核完成",
-        detail=f"结果：{result.value}",
-    )
 
     return review
 

@@ -8,7 +8,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .enums import LineDecision, ReviewBatchResult
 
@@ -24,6 +24,12 @@ class ReviewLineDecision(BaseModel):
     evidence_note: str | None = Field(
         default=None, description="当前明细的补充证据说明"
     )
+
+    @model_validator(mode="after")
+    def _check_reject_reason(self) -> "ReviewLineDecision":
+        if self.line_decision == LineDecision.RJ and not self.reject_reason:
+            raise ValueError("拒付决策必须填写 reject_reason")
+        return self
 
 
 class ReviewEvidence(BaseModel):

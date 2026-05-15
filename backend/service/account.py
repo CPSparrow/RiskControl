@@ -6,9 +6,9 @@
 依赖: Types, Repo
 """
 
-import bcrypt
-
+from ..config.utils import generate_id
 from ..repo.interfaces import AccountRepo
+from ..repo.password import hash_password
 from ..types.account import (
     Account,
     AccountWithHash,
@@ -26,16 +26,6 @@ class AccountError(Exception):
         self.message = message
         self.code = code
         super().__init__(message)
-
-
-def _hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-
-
-def _generate_id(prefix: str) -> str:
-    from datetime import datetime
-
-    return f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
 
 
 def create_account(
@@ -61,12 +51,12 @@ def create_account(
             )
 
     record = AccountWithHash(
-        account_id=_generate_id("U"),
+        account_id=generate_id("U"),
         username=request.username,
         display_name=request.display_name,
         role=request.role,
         status=AccountStatus.ENABLED,
-        password_hash=_hash_password(request.password),
+        password_hash=hash_password(request.password),
     )
     return account_repo.save(record)
 
@@ -105,7 +95,7 @@ def reset_password(
     if target is None:
         raise AccountError(f"账户 {account_id} 不存在", code="ACCOUNT_NOT_FOUND")
 
-    account_repo.update_password_hash(account_id, _hash_password(request.new_password))
+    account_repo.update_password_hash(account_id, hash_password(request.new_password))
 
 
 def update_status(

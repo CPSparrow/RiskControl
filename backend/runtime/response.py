@@ -19,9 +19,9 @@ def ok(data: object = None, message: str = "success") -> JSONResponse:
     )
 
 
-def error(code: int, message: str, http_status: int = 400) -> JSONResponse:
+def error(code: int, message: str, http_status: int | None = None) -> JSONResponse:
     return JSONResponse(
-        status_code=http_status,
+        status_code=http_status if http_status is not None else code,
         content={
             "code": code,
             "message": message,

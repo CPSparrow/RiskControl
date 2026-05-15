@@ -6,8 +6,10 @@
   uvicorn backend.runtime.app:app --reload --port 8000
 """
 
+from backend.config.settings import ensure_data_dirs
 from backend.repo.database import create_all, seed_default_admin
 
+ensure_data_dirs()
 create_all()
 seed_default_admin()
 

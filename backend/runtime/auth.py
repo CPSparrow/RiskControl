@@ -5,7 +5,7 @@ POST /api/auth/logout
 PUT  /api/auth/password
 """
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Cookie, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -57,7 +57,7 @@ def route_login(body: LoginBody, db: Session = Depends(get_db)):
 
 @router.post("/logout")
 def route_logout(
-    session_token: str = __import__("fastapi").Cookie(default=None),
+    session_token: str = Cookie(default=None),
 ):
     if session_token:
         session_store.destroy(session_token)

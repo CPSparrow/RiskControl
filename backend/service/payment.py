@@ -7,6 +7,7 @@
 
 from datetime import datetime
 
+from ..config.utils import generate_id
 from ..repo.interfaces import ClaimLineRepo, ClaimRepo, PaymentRepo
 from ..types.enums import LineStatus, PaymentStatus, ProcessStatus
 from ..types.payment import PaymentInfo
@@ -19,10 +20,6 @@ class PaymentError(Exception):
         self.message = message
         self.code = code
         super().__init__(message)
-
-
-def _generate_id(prefix: str) -> str:
-    return f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
 
 
 def process_payment(
@@ -41,6 +38,12 @@ def process_payment(
     if claim is None:
         raise PaymentError(f"案件 {claim_id} 不存在", code="CLAIM_NOT_FOUND")
 
+    if claim.process_status != ProcessStatus.APPROVED:
+        raise PaymentError(
+            f"案件 {claim_id} 状态为 {claim.process_status.value}，需先审核通过",
+            code="INVALID_STATUS",
+        )
+
     lines = claim_line_repo.find_by_submission(submission_id)
     passed_lines = [line for line in lines if line.line_status == LineStatus.AC]
 
@@ -56,7 +59,7 @@ def process_payment(
         claim_id=claim_id,
         payment_status=PaymentStatus.PAID,
         payment_amount=total_amount,
-        payment_reference=_generate_id("PAY"),
+        payment_reference=generate_id("PAY"),
         processed_at=datetime.now().isoformat(),
     )
     payment_repo.save(payment)

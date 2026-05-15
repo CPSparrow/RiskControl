@@ -18,5 +18,5 @@ analyse_data/
 # Python temp files
 __pycache__/
 
-# database
-*.db
+# app data
+app_data/

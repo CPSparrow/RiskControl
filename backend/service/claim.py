@@ -7,6 +7,7 @@
 
 from datetime import datetime
 
+from ..config.utils import generate_id
 from ..repo.interfaces import ClaimLineRepo, ClaimRepo, ReviewRepo, SubmissionRepo
 from ..types.claim import ApplicantSummary, Claim
 from ..types.claim_line import ClaimLine, ClaimLineCreate
@@ -32,17 +33,13 @@ class ClaimError(Exception):
         super().__init__(message)
 
 
-def _generate_id(prefix: str) -> str:
-    return f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
-
-
 def _assemble_claim_lines(
     creates: list[ClaimLineCreate],
 ) -> list[ClaimLine]:
     """将创建输入转换为完整的 ClaimLine 实体（系统字段赋初始值）。"""
     return [
         ClaimLine(
-            line_id=_generate_id("L"),
+            line_id=generate_id("L"),
             sub_amt=create.sub_amt,
             line_status=LineStatus.PD,
             invoice_id=create.invoice_id,
@@ -97,8 +94,8 @@ def create_claim(
     if not lines:
         raise ClaimError("至少需要一条费用明细", code="NO_LINES")
 
-    claim_id = _generate_id("C")
-    submission_id = _generate_id("S")
+    claim_id = generate_id("C")
+    submission_id = generate_id("S")
     now = datetime.now()
 
     claim = Claim(
@@ -174,7 +171,7 @@ def resubmit_claim(
     if not lines:
         raise ClaimError("至少需要一条费用明细", code="NO_LINES")
 
-    submission_id = _generate_id("S")
+    submission_id = generate_id("S")
     now = datetime.now()
     existing = submission_repo.find_by_claim(claim_id)
     new_submission_no = len(existing) + 1

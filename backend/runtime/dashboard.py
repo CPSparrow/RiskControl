@@ -23,6 +23,14 @@ from .response import ok
 router = APIRouter(prefix="/api/dashboard", tags=["看板"])
 
 
+def _serialize_items(dist: dict) -> dict[str, list]:
+    """将 dict 中的 _StatItem 列表转为可 JSON 序列化的字典列表。"""
+    return {
+        key: [item.model_dump() for item in items]
+        for key, items in dist.items()
+    }
+
+
 @router.get("/summary")
 def route_summary(
     db: Session = Depends(get_db),
@@ -33,7 +41,7 @@ def route_summary(
         submission_repo=SQLSubmissionRepo(db),
         dashboard_repo=SQLDashboardRepo(db),
     )
-    return ok(summary)
+    return ok(summary.model_dump())
 
 
 @router.get("/process-status-distribution")
@@ -41,12 +49,12 @@ def route_process_status(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ):
-    dist = get_distributions(
+    dist = _serialize_items(get_distributions(
         claim_repo=SQLClaimRepo(db),
         claim_line_repo=SQLClaimLineRepo(db),
         submission_repo=SQLSubmissionRepo(db),
         dashboard_repo=SQLDashboardRepo(db),
-    )
+    ))
     return ok({"items": dist["process_status"]})
 
 
@@ -55,12 +63,12 @@ def route_line_status(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ):
-    dist = get_distributions(
+    dist = _serialize_items(get_distributions(
         claim_repo=SQLClaimRepo(db),
         claim_line_repo=SQLClaimLineRepo(db),
         submission_repo=SQLSubmissionRepo(db),
         dashboard_repo=SQLDashboardRepo(db),
-    )
+    ))
     return ok({"items": dist["line_status"]})
 
 
@@ -69,12 +77,12 @@ def route_risk_level(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ):
-    dist = get_distributions(
+    dist = _serialize_items(get_distributions(
         claim_repo=SQLClaimRepo(db),
         claim_line_repo=SQLClaimLineRepo(db),
         submission_repo=SQLSubmissionRepo(db),
         dashboard_repo=SQLDashboardRepo(db),
-    )
+    ))
     return ok({"items": dist["risk_level"]})
 
 
@@ -83,10 +91,10 @@ def route_payment_status(
     db: Session = Depends(get_db),
     _user=Depends(get_current_user),
 ):
-    dist = get_distributions(
+    dist = _serialize_items(get_distributions(
         claim_repo=SQLClaimRepo(db),
         claim_line_repo=SQLClaimLineRepo(db),
         submission_repo=SQLSubmissionRepo(db),
         dashboard_repo=SQLDashboardRepo(db),
-    )
+    ))
     return ok({"items": dist["payment_status"]})

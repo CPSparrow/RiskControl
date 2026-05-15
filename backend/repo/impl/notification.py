@@ -36,9 +36,11 @@ class SQLNotificationRepo:
         ]
 
     def save(self, notification: NotificationRecord) -> NotificationRecord:
+        if not notification.claim_id:
+            raise ValueError("notification.claim_id 不能为空")
         row = m.NotificationModel(
             id=notification.notification_id,
-            claim_id=notification.claim_id or "",
+            claim_id=notification.claim_id,
             channel=notification.channel,
             status=notification.status.value,
             content_summary=notification.content_summary,
@@ -47,4 +49,13 @@ class SQLNotificationRepo:
         )
         self._s.add(row)
         self._s.flush()
-        return notification
+        self._s.refresh(row)
+        return NotificationRecord(
+            notification_id=row.id,
+            claim_id=row.claim_id,
+            channel=row.channel,
+            status=row.status,  # type: ignore[arg-type]
+            content_summary=row.content_summary,
+            created_at=row.created_at,
+            sent_at=row.sent_at,
+        )

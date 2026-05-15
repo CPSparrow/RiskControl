@@ -1,12 +1,6 @@
-"""Service 层 — 看板统计
+"""Service 层 — 看板统计"""
 
-从各 Repo 读取数据并实时计算管理看板所需的指标。
-统计结果属于派生数据，不单独持久化。
-
-依赖: Types, Repo
-"""
-
-from dataclasses import dataclass
+from pydantic import BaseModel
 
 from ..repo.interfaces import (
     ClaimLineRepo,
@@ -15,10 +9,10 @@ from ..repo.interfaces import (
     SubmissionRepo,
 )
 from ..types.enums import PaymentStatus, ProcessStatus
+from ..types.stats import DashboardSummary
 
 
-@dataclass(frozen=True)
-class _StatItem:
+class _StatItem(BaseModel):
     """统计分布项——Service 层内部使用的毛细血管数据。"""
 
     code: str
@@ -31,8 +25,8 @@ def _build_distribution(counts: dict, total: int) -> list[_StatItem]:
     """将 {enum: count} 转为带占比的分布列表。"""
     items = [
         _StatItem(
-            code=code.value,
-            label=code.value,
+            code=code.value if hasattr(code, "value") else code,
+            label=code.value if hasattr(code, "value") else code,
             count=count,
             ratio=count / total if total > 0 else 0.0,
         )
@@ -46,11 +40,8 @@ def get_dashboard_summary(
     claim_repo: ClaimRepo,
     submission_repo: SubmissionRepo,
     dashboard_repo: DashboardRepo,
-) -> dict:
-    """获取管理看板核心指标卡片。
-
-    返回：案件总数、待审核数、初次拒绝率、总体通过率、终结率、支付成功率等。
-    """
+) -> DashboardSummary:
+    """获取管理看板核心指标卡片。"""
     total = claim_repo.count_total()
     status_counts = claim_repo.count_by_status()
 
@@ -64,20 +55,20 @@ def get_dashboard_summary(
 
     total_payment_attempted = paid + payment_failed
 
-    return {
-        "total_claims": total,
-        "pending_review_claims": pending_review,
-        "pending_resubmission_claims": dashboard_repo.count_pending_resubmission(),
-        "high_risk_claims": dashboard_repo.count_high_risk_submissions(),
-        "first_reject_rate": terminated / total if total > 0 else 0.0,
-        "approval_rate": completed / total if total > 0 else 0.0,
-        "terminated_rate": terminated / total if total > 0 else 0.0,
-        "payment_success_rate": (
+    return DashboardSummary(
+        total_claims=total,
+        pending_review_claims=pending_review,
+        pending_resubmission_claims=dashboard_repo.count_pending_resubmission(),
+        high_risk_claims=dashboard_repo.count_high_risk_submissions(),
+        first_reject_rate=terminated / total if total > 0 else 0.0,
+        approval_rate=completed / total if total > 0 else 0.0,
+        terminated_rate=terminated / total if total > 0 else 0.0,
+        payment_success_rate=(
             paid / total_payment_attempted if total_payment_attempted > 0 else 0.0
         ),
-        "paid_claims": paid,
-        "payment_failed_claims": payment_failed,
-    }
+        paid_claims=paid,
+        payment_failed_claims=payment_failed,
+    )
 
 
 def get_distributions(

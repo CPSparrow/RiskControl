@@ -29,6 +29,7 @@ from .enums import (
     AccountRole,
     AccountStatus,
     DecisionSummary,
+    HitRuleSeverity,
     LineDecision,
     LineStatus,
     ModelResultType,
@@ -46,6 +47,7 @@ from .payment import PaymentInfo
 from .review import ReviewBatch, ReviewEvidence, ReviewLineDecision, SubmitReviewRequest
 from .risk import FocusLine, HitRule, LineRiskResult, ModelResult, RiskResult
 from .risk_input import ClaimLineRiskInput, ClaimRiskInput
+from .stats import DashboardSummary
 from .submission import Submission, SubmissionHistoryItem, SubmissionSummary
 
 __all__ = [
@@ -83,6 +85,7 @@ __all__ = [
     "ModelResult",
     "ClaimRiskInput",
     "ClaimLineRiskInput",
+    "DashboardSummary",
     # enums
     "ProcessStatus",
     "DecisionSummary",
@@ -93,6 +96,7 @@ __all__ = [
     "LineStatus",
     "ReviewBatchResult",
     "NotificationStatus",
+    "HitRuleSeverity",
     "ModelResultType",
     "RuleTargetLevel",
     "RiskEvalStatus",

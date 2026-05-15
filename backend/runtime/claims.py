@@ -5,10 +5,9 @@ POST /api/claims
 GET  /api/claims/{claim_id}
 GET  /api/claims/{claim_id}/payment
 GET  /api/claims/{claim_id}/notifications
+GET  /api/claims/{claim_id}/lines
 POST /api/claims/{claim_id}/resubmissions
 """
-
-from unittest.mock import Mock
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -29,6 +28,7 @@ from ..service.claim import (
     get_claim_detail,
     resubmit_claim,
 )
+from ..service.risk_adapter import NullRiskPort
 from ..types.claim import ApplicantSummary
 from ..types.claim_line import ClaimLineCreate
 from ..types.enums import PaymentStatus, ProcessStatus, RiskLevel
@@ -69,30 +69,6 @@ class ClaimCreateBody(BaseModel):
 class ResubmitBody(BaseModel):
     lines: list[LineCreateBody]
     resubmission_reason: str | None = None
-
-
-def _build_risk_port():
-    from ..types.risk import LineRiskResult, RiskResult
-    from ..types.enums import RiskLevel as RL, ReviewPriority as RP
-
-    def evaluate(claim_input, line_inputs):
-        risk_result = RiskResult(
-            overall_score=0,
-            overall_level=RL.LOW,
-            review_priority=RP.NORMAL,
-            summary="未接入真实风险模型",
-        )
-        line_results = [
-            LineRiskResult(
-                line_score=0,
-                line_level=RL.LOW,
-                reason_summary="未接入真实风险模型",
-            )
-            for _ in line_inputs
-        ]
-        return risk_result, line_results
-
-    return Mock(evaluate=Mock(side_effect=evaluate))
 
 
 @router.get("")
@@ -143,7 +119,7 @@ def route_create(
             claim_repo=SQLClaimRepo(db),
             submission_repo=SQLSubmissionRepo(db),
             claim_line_repo=SQLClaimLineRepo(db),
-            risk=_build_risk_port(),
+            risk=NullRiskPort(),
             applicant=ApplicantSummary(
                 applicant_name=body.applicant_name,
                 contact_phone=body.contact_phone,
@@ -225,6 +201,25 @@ def route_notifications(
     )
 
 
+@router.get("/{claim_id}/lines")
+def route_lines(
+    claim_id: str,
+    db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
+):
+    """获取案件最新提交版本的全部明细，供审核页面渲染裁决表单。"""
+    submission = SQLSubmissionRepo(db).get_latest_by_claim(claim_id)
+    if submission is None:
+        return error(404, "案件无提交版本", http_status=404)
+    lines = SQLClaimLineRepo(db).find_by_submission(submission.submission_id)
+    return ok(
+        {
+            "submission_id": submission.submission_id,
+            "items": [line.model_dump(mode="json") for line in lines],
+        }
+    )
+
+
 @router.post("/{claim_id}/resubmissions", status_code=201)
 def route_resubmit(
     claim_id: str,
@@ -237,7 +232,7 @@ def route_resubmit(
             claim_repo=SQLClaimRepo(db),
             submission_repo=SQLSubmissionRepo(db),
             claim_line_repo=SQLClaimLineRepo(db),
-            risk=_build_risk_port(),
+            risk=NullRiskPort(),
             claim_id=claim_id,
             created_by=user.account_id,
             lines=[

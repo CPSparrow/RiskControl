@@ -6,9 +6,8 @@
 依赖: Types, Repo
 """
 
-import bcrypt
-
 from ..repo.interfaces import AccountRepo
+from ..repo.password import hash_password, verify_password
 from ..types.account import ChangePasswordRequest, LoginRequest, LoginResponse
 from ..types.enums import AccountStatus
 
@@ -38,7 +37,7 @@ def login(
     if record.status != AccountStatus.ENABLED:
         raise AuthError("账户已被禁用", code="ACCOUNT_DISABLED")
 
-    if not bcrypt.checkpw(request.password.encode(), record.password_hash.encode()):
+    if not verify_password(request.password, record.password_hash):
         raise AuthError("用户名或密码错误", code="INVALID_CREDENTIALS")
 
     return LoginResponse(
@@ -65,10 +64,10 @@ def change_password(
     if record is None:
         raise AuthError("账户不存在", code="ACCOUNT_NOT_FOUND")
 
-    if not bcrypt.checkpw(request.old_password.encode(), record.password_hash.encode()):
+    if not verify_password(request.old_password, record.password_hash):
         raise AuthError("旧密码不正确", code="INVALID_OLD_PASSWORD")
 
     account_repo.update_password_hash(
         account_id,
-        bcrypt.hashpw(request.new_password.encode(), bcrypt.gensalt()).decode(),
+        hash_password(request.new_password),
     )

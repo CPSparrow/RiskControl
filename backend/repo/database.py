@@ -7,11 +7,11 @@ SQLite 文件统一存放在项目根目录下的 data/ 目录。
 依赖: Config
 """
 
-import bcrypt
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..config.settings import settings
+from .password import hash_password
 
 _engine = create_engine(
     settings.database_url,
@@ -65,9 +65,7 @@ def seed_default_admin() -> None:
         ).scalar_one_or_none()
 
         if existing is None:
-            password_hash = bcrypt.hashpw(
-                settings.default_admin_password.encode(), bcrypt.gensalt()
-            ).decode()
+            password_hash = hash_password(settings.default_admin_password)
             session.add(
                 models.AccountModel(
                     id="U_ADMIN",

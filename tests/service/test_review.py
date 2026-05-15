@@ -95,8 +95,6 @@ def _build_repos(claim, submission, lines):
             update_status=Mock(side_effect=_update_status),
         ),
         "review_repo": Mock(save=Mock()),
-        "payment_repo": Mock(get_by_claim=Mock(return_value=None), save=Mock()),
-        "notification_repo": Mock(save=Mock()),
     }
 
 
@@ -168,7 +166,7 @@ class TestDriveStateMachine:
 
 class TestSubmitReview:
     def test_approval_triggers_payment(self):
-        """全部通过 → 状态机推进 + 支付 + 通知。"""
+        """全部通过 → 状态机推进，返回审核结果由 Runtime 编排支付。"""
         claim = make_claim()
         submission = make_submission()
         lines = [make_line("L1"), make_line("L2")]
@@ -187,12 +185,11 @@ class TestSubmitReview:
         )
 
         assert result.review_result == ReviewBatchResult.ALL_APPROVED
-        repos["payment_repo"].save.assert_called_once()
-        repos["notification_repo"].save.assert_called_once()
-        assert claim.process_status == ProcessStatus.COMPLETED
+        assert claim.process_status == ProcessStatus.APPROVED
+        assert claim.payment_status == PaymentStatus.PAYING
 
     def test_rejected_first_time_enters_resubmission(self):
-        """首次全部拒付 → 待补件，不触发支付。"""
+        """首次全部拒付 → 待补件，不进入支付流程。"""
         claim = make_claim()
         submission = make_submission()
         lines = [make_line("L1")]
@@ -208,7 +205,6 @@ class TestSubmitReview:
         )
 
         assert claim.process_status == ProcessStatus.PENDING_RESUBMISSION
-        repos["payment_repo"].save.assert_not_called()
 
     def test_rejected_second_time_triggers_termination(self):
         """已达上限后再全部拒付 → 终结。"""
@@ -243,18 +239,6 @@ class TestSubmitReview:
             )
 
     def test_reject_without_reason_raises_error(self):
-        """拒付但未填理由时校验失败。"""
-        claim = make_claim()
-        submission = make_submission()
-        lines = [make_line("L1")]
-        decisions = [ReviewLineDecision(line_id="L1", line_decision=LineDecision.RJ)]
-        repos = _build_repos(claim, submission, lines)
-
-        with pytest.raises(ReviewError, match="未填写理由"):
-            submit_review(
-                claim_id="C_001",
-                submission_id="S_001",
-                reviewer_id="R001",
-                decisions=decisions,
-                **repos,
-            )
+        """拒付但未填理由时 Pydantic model_validator 校验失败。"""
+        with pytest.raises(ValueError):
+            ReviewLineDecision(line_id="L1", line_decision=LineDecision.RJ)

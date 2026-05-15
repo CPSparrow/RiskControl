@@ -85,35 +85,23 @@ class TestClaimLifecycle:
         sub_id = claim.latest_submission.submission_id
 
         # 2. 审核（全部通过）
-        repo_Mocks = {
-            "claim_repo": claim_repo,
-            "submission_repo": sub_repo,
-            "claim_line_repo": line_repo,
-            "review_repo": review_repo,
-            "payment_repo": Mock(get_by_claim=Mock(return_value=None), save=Mock()),
-            "notification_repo": Mock(save=Mock()),
-        }
-
-        # 获取明细 line_id
         lines = line_repo.find_by_submission(sub_id)
-
         result = submit_review(
+            claim_repo=claim_repo,
+            submission_repo=sub_repo,
+            claim_line_repo=line_repo,
+            review_repo=review_repo,
             claim_id=claim.claim_id,
             submission_id=sub_id,
             reviewer_id="U_REVIEWER",
             decisions=[_make_decision(ln.line_id, LineDecision.AC) for ln in lines],
-            **repo_Mocks,
         )
-        # Replace claim_repo with actual one
         fresh_claim = claim_repo.get(claim.claim_id)
         if fresh_claim:
             claim = fresh_claim
 
         assert result.review_result == ReviewBatchResult.ALL_APPROVED
-        assert claim.process_status in (
-            ProcessStatus.APPROVED,
-            ProcessStatus.COMPLETED,
-        )
+        assert claim.process_status == ProcessStatus.APPROVED
 
     def test_reject_resubmit_then_approve(self, session):
         """全部拒付 → 补件 → 再次审核通过"""
@@ -138,21 +126,15 @@ class TestClaimLifecycle:
         lines = line_repo.find_by_submission(sub_id)
 
         # 2. 审核（全部拒付）
-        repo_Mocks = {
-            "claim_repo": claim_repo,
-            "submission_repo": sub_repo,
-            "claim_line_repo": line_repo,
-            "review_repo": review_repo,
-            "payment_repo": Mock(get_by_claim=Mock(return_value=None), save=Mock()),
-            "notification_repo": Mock(save=Mock()),
-        }
-
         submit_review(
+            claim_repo=claim_repo,
+            submission_repo=sub_repo,
+            claim_line_repo=line_repo,
+            review_repo=review_repo,
             claim_id=claim.claim_id,
             submission_id=sub_id,
             reviewer_id="U_REVIEWER",
             decisions=[_make_decision(lines[0].line_id, LineDecision.RJ)],
-            **repo_Mocks,
         )
 
         fresh_claim = claim_repo.get(claim.claim_id)
@@ -173,23 +155,19 @@ class TestClaimLifecycle:
 
         # 4. 二次审核通过
         lines2 = line_repo.find_by_submission(new_sub.submission_id)
-        repo_Mocks["claim_repo"] = claim_repo
-        repo_Mocks["submission_repo"] = sub_repo
-        repo_Mocks["review_repo"] = review_repo
-
         submit_review(
+            claim_repo=claim_repo,
+            submission_repo=sub_repo,
+            claim_line_repo=line_repo,
+            review_repo=review_repo,
             claim_id=claim.claim_id,
             submission_id=new_sub.submission_id,
             reviewer_id="U_REVIEWER",
             decisions=[_make_decision(lines2[0].line_id, LineDecision.AC)],
-            **repo_Mocks,
         )
 
         final_claim = claim_repo.get(claim.claim_id)
-        assert final_claim.process_status in (
-            ProcessStatus.APPROVED,
-            ProcessStatus.COMPLETED,
-        )
+        assert final_claim.process_status == ProcessStatus.APPROVED
 
     def test_claim_detail_includes_history(self, session):
         """案件详情返回提交历史和审核记录"""

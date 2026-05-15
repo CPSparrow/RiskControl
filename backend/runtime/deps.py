@@ -5,7 +5,7 @@
 
 from collections.abc import Generator
 
-from fastapi import Cookie, HTTPException
+from fastapi import Cookie, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..repo.database import SessionLocal
@@ -38,9 +38,7 @@ def get_current_user(
 
 
 def get_admin(
-    current_user: session_store.Session = __import__("fastapi").Depends(
-        get_current_user
-    ),
+    current_user: session_store.Session = Depends(get_current_user),
 ) -> session_store.Session:
     """校验当前用户为管理员。"""
     if current_user.role != "manager":

@@ -6,7 +6,7 @@
 
   <behavior>
     <python>不允许修改python依赖，变更由用户手动进行。</python>
-    <runtime_limit>当前环境是 2C2G 的云服务器，因此*不允许*主动运行用户代码，但是允许使用基于 ruff 的 formatter 和 type check</runtime_limit>
+    <runtime_limit>当前环境是 2C2G 的云服务器，因此*不允许*主动运行用户代码</runtime_limit>
     <sub_agents>不鼓励使用多智能体。调用前先说明理由和优势，用户允许之后再启动sub_agent</sub_agents>
   </behavior>
 
@@ -16,6 +16,12 @@
     2. `./docs/agent_guide/develop_guide.md` 是具体开发分层的规范/指导，规定了代码文件的宏观组织方式
     3. `./docs/agent_guide/code_style.md` 是宏观的代码风格指导，用于 code review 时作为参考
     </docs>
+    <develop>
+    你应该使用以下工具帮助检查代码：
+    - ruff ( formatter 和 type check )
+    - basedpyright
+    - vulture
+    </develop>
     <backend>具体的后端代码应放在 ./backend 目录下。</backend>
   </project_paths>
 

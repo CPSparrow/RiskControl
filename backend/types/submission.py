@@ -19,7 +19,7 @@ class SubmissionSummary(BaseModel):
     """提交版本摘要——用于列表页、历史版本区等轻量场景。"""
 
     submission_id: str = Field(description="提交版本主键")
-    submission_no: int = Field(description="提交版本序号，从 1 开始递增")
+    submission_no: int = Field(description="提交版本序号，从 1 开始递增", ge=1)
     created_at: datetime = Field(description="提交时间")
     created_by: str | None = Field(default=None, description="操作人 account_id")
     created_by_name: str | None = Field(default=None, description="操作人显示姓名")
@@ -56,7 +56,7 @@ class Submission(BaseModel):
 
     submission_id: str = Field(description="提交版本主键")
     claim_id: str = Field(description="所属案件主键")
-    submission_no: int = Field(description="提交版本序号，从 1 开始递增")
+    submission_no: int = Field(description="提交版本序号，从 1 开始递增", ge=1)
     created_at: datetime = Field(description="提交时间")
     created_by: str | None = Field(default=None, description="操作人 account_id")
     line_count: int = Field(description="明细条数")

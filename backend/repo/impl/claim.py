@@ -62,30 +62,51 @@ class SQLClaimRepo:
         )
 
         claims = [claim_from_row(r) for r in rows]
+        if not claims:
+            return claims, total
+
+        claim_ids = [c.claim_id for c in claims]
+
+        # 批量加载最新提交：一次 JOIN 查询替代 N 次单独 SELECT
+        max_sub = (
+            select(
+                m.SubmissionModel.claim_id,
+                func.max(m.SubmissionModel.submission_no).label("max_no"),
+            )
+            .where(m.SubmissionModel.claim_id.in_(claim_ids))
+            .group_by(m.SubmissionModel.claim_id)
+            .subquery()
+        )
+        latest_rows = (
+            self._s.execute(
+                select(m.SubmissionModel).join(
+                    max_sub,
+                    (m.SubmissionModel.claim_id == max_sub.c.claim_id)
+                    & (m.SubmissionModel.submission_no == max_sub.c.max_no),
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+        latest_map = {
+            row.claim_id: submission_summary_from_row(row) for row in latest_rows
+        }
 
         if overall_level is not None:
             filtered: list[Claim] = []
             for c in claims:
-                latest_sub = self._s.execute(
-                    select(m.SubmissionModel)
-                    .where(m.SubmissionModel.claim_id == c.claim_id)
-                    .order_by(m.SubmissionModel.submission_no.desc())
-                    .limit(1)
-                ).scalar_one_or_none()
-                if latest_sub and latest_sub.overall_level == overall_level.value:
-                    c.latest_submission = submission_summary_from_row(latest_sub)
+                latest_sub = latest_map.get(c.claim_id)
+                row = next((r for r in latest_rows if r.claim_id == c.claim_id), None)
+                if latest_sub and row and row.overall_level == overall_level.value:
+                    c.latest_submission = latest_sub
                     filtered.append(c)
             claims = filtered
         else:
             for c in claims:
-                latest_sub = self._s.execute(
-                    select(m.SubmissionModel)
-                    .where(m.SubmissionModel.claim_id == c.claim_id)
-                    .order_by(m.SubmissionModel.submission_no.desc())
-                    .limit(1)
-                ).scalar_one_or_none()
+                latest_sub = latest_map.get(c.claim_id)
                 if latest_sub:
-                    c.latest_submission = submission_summary_from_row(latest_sub)
+                    c.latest_submission = latest_sub
 
         return claims, total
 

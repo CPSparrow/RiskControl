@@ -3,20 +3,32 @@
 依赖: types（仅引用枚举无实际依赖）。
 """
 
+from pathlib import Path
+
 from pydantic import BaseModel
 
 
 class Settings(BaseModel):
-    """全局配置——环境变量和特性开关的集中管理。
+    """全局配置——特性开关和常量的集中管理。
 
-    当前为单线程演示模式，后续可按需接入 pydantic-settings 从环境变量加载。
+    当前使用 pydantic.BaseModel，不支持环境变量自动加载。
+    后续如需环境变量覆盖可迁移至 pydantic-settings.BaseSettings。
     """
 
     max_appeal_count: int = 2
     """补件次数上限。达到此次数后再次全部拒付则案件终结。"""
 
-    database_url: str = "sqlite:///data/riskcontrol.db"
-    """数据库连接地址。SQLite 文件统一存放在项目根目录下的 data/ 目录。"""
+    app_data_dir: str = "app_data"
+    """运行时数据根目录，含 database / logger / exception 三个子目录。"""
+
+    database_url: str = "sqlite:///app_data/database/riskcontrol.db"
+    """数据库连接地址。SQLite 文件位于 app_data/database/。"""
+
+    exception_log_path: str = "app_data/exception/exceptions.jsonl"
+    """全局异常持久化文件路径（JSONL 格式）。"""
+
+    secret_key: str = ""
+    """应用密钥（预留，当前 session 使用 uuid token 不依赖密钥）。"""
 
     default_admin_username: str = "admin"
     """系统首次启动时自动创建的默认管理员用户名。"""
@@ -25,10 +37,22 @@ class Settings(BaseModel):
     """系统首次启动时自动创建的默认管理员密码。建议首次使用后修改。"""
 
     port: int = 12354
-    """服务监听端口，可通过环境变量 PORT 覆盖。"""
+    """服务监听端口。"""
 
     host: str = "0.0.0.0"
-    """服务监听地址，可通过环境变量 HOST 覆盖。"""
+    """服务监听地址。"""
+
+    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
+    """允许跨域的来源列表。"""
+
+    log_level: str = "INFO"
+    """全局日志级别：DEBUG / INFO / WARNING / ERROR。"""
 
 
 settings = Settings()
+
+
+def ensure_data_dirs() -> None:
+    """确保 app_data 子目录存在。首次启动时调用。"""
+    for sub in ("database", "logger", "exception"):
+        Path(settings.app_data_dir, sub).mkdir(parents=True, exist_ok=True)

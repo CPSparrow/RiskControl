@@ -153,3 +153,26 @@ class TestSQLClaimLineRepo:
 
         updated = line_repo.update_status("L1", LineStatus.AC)
         assert updated.line_status == LineStatus.AC
+
+    def test_get_latest_by_claim_empty_returns_none(self, session):
+        """无提交记录时 get_latest_by_claim 返回 None。"""
+        sub_repo = SQLSubmissionRepo(session)
+        assert sub_repo.get_latest_by_claim("nonexistent") is None
+
+    def test_find_by_submission_empty_returns_empty_list(self, session):
+        """无明细时 find_by_submission 返回空列表。"""
+        line_repo = SQLClaimLineRepo(session)
+        result = line_repo.find_by_submission("nonexistent")
+        assert result == []
+
+    def test_find_empty_db_returns_empty(self, session):
+        """空库中 find 返回空列表和 0。"""
+        claim_repo = SQLClaimRepo(session)
+        items, total = claim_repo.find()
+        assert items == []
+        assert total == 0
+
+    def test_count_by_status_empty_db_returns_empty_dict(self, session):
+        """空库中 count_by_status 返回空字典。"""
+        claim_repo = SQLClaimRepo(session)
+        assert claim_repo.count_by_status() == {}

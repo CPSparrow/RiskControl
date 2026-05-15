@@ -8,14 +8,11 @@
 
 from datetime import datetime
 
+from ..config.utils import generate_id
 from ..repo.interfaces import NotificationRepo
 from ..types.claim import Claim
 from ..types.enums import NotificationStatus
 from ..types.notification import NotificationRecord
-
-
-def _generate_id(prefix: str) -> str:
-    return f"{prefix}_{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
 
 
 def send_notification(
@@ -34,7 +31,7 @@ def send_notification(
         content_parts.append(detail)
 
     notification = NotificationRecord(
-        notification_id=_generate_id("N"),
+        notification_id=generate_id("N"),
         claim_id=claim.claim_id,
         channel="站内消息",
         status=NotificationStatus.SUCCESS,

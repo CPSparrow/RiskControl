@@ -6,7 +6,7 @@
 依赖: enums
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .enums import AccountRole, AccountStatus
 
@@ -34,8 +34,8 @@ class AccountWithHash(Account):
 class LoginRequest(BaseModel):
     """登录请求。"""
 
-    username: str = Field(description="登录账号")
-    password: str = Field(description="密码")
+    username: str = Field(description="登录账号", min_length=1)
+    password: str = Field(description="密码", min_length=1)
 
 
 class LoginResponse(BaseModel):
@@ -51,23 +51,29 @@ class LoginResponse(BaseModel):
 class CreateAccountRequest(BaseModel):
     """管理员创建新账户。"""
 
-    username: str = Field(description="登录账号名")
+    username: str = Field(description="登录账号名", min_length=1)
     display_name: str = Field(description="显示姓名")
     role: AccountRole = Field(description="角色，创建后不可变更")
-    password: str = Field(description="初始密码")
+    password: str = Field(description="初始密码", min_length=6)
 
 
 class ChangePasswordRequest(BaseModel):
     """员工自行修改密码。"""
 
-    old_password: str = Field(description="旧密码")
-    new_password: str = Field(description="新密码")
+    old_password: str = Field(description="旧密码", min_length=1)
+    new_password: str = Field(description="新密码", min_length=6)
+
+    @model_validator(mode="after")
+    def _check_different(self) -> "ChangePasswordRequest":
+        if self.old_password == self.new_password:
+            raise ValueError("新密码不能与旧密码相同")
+        return self
 
 
 class ResetPasswordRequest(BaseModel):
     """管理员重置他人密码。"""
 
-    new_password: str = Field(description="新密码")
+    new_password: str = Field(description="新密码", min_length=6)
 
 
 class UpdateStatusRequest(BaseModel):

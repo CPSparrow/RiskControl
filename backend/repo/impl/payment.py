@@ -36,6 +36,13 @@ class SQLPaymentRepo:
             processed_at=payment.processed_at,
             failure_reason=payment.failure_reason,
         )
-        self._s.merge(row)
+        merged = self._s.merge(row)
         self._s.flush()
-        return payment
+        return PaymentInfo(
+            claim_id=merged.claim_id,
+            payment_status=cast(PaymentStatus, merged.payment_status),
+            payment_amount=merged.payment_amount,
+            payment_reference=merged.payment_reference,
+            processed_at=merged.processed_at,
+            failure_reason=merged.failure_reason,
+        )

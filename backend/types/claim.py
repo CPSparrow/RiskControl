@@ -42,7 +42,7 @@ class Claim(BaseModel):
         description="案件结果摘要，由明细裁决自动汇总"
     )
     payment_status: PaymentStatus = Field(description="支付状态")
-    appeal_count: int = Field(default=0, description="已补件次数")
+    appeal_count: int = Field(default=0, ge=0, description="已补件次数")
     latest_submission: SubmissionSummary | None = Field(
         default=None, description="最新提交版本摘要"
     )

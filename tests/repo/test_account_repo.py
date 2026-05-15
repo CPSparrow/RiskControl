@@ -148,3 +148,28 @@ class TestSQLAccountRepo:
 
         assert repo.count_by_role(AccountRole.MANAGER) == 1
         assert repo.count_by_role(AccountRole.ENTRY_CLERK) == 1
+
+    def test_get_nonexistent_returns_none(self, session):
+        """查询不存在的账户返回 None。"""
+        repo = SQLAccountRepo(session)
+        assert repo.get("nonexistent") is None
+
+    def test_find_by_username_nonexistent_returns_none(self, session):
+        """查询不存在的用户名返回 None。"""
+        repo = SQLAccountRepo(session)
+        assert repo.find_by_username("nonexistent") is None
+
+    def test_count_by_role_empty_db_returns_zero(self, session):
+        """空库中 count_by_role 返回 0。"""
+        repo = SQLAccountRepo(session)
+        assert repo.count_by_role(AccountRole.ENTRY_CLERK) == 0
+
+    def test_update_status_nonexistent_is_noop(self, session):
+        """更新不存在账户的状态不会抛出异常。"""
+        repo = SQLAccountRepo(session)
+        repo.update_status("nonexistent", AccountStatus.DISABLED)
+
+    def test_update_password_hash_nonexistent_is_noop(self, session):
+        """更新不存在账户的密码哈希不会抛出异常。"""
+        repo = SQLAccountRepo(session)
+        repo.update_password_hash("nonexistent", "some_hash")

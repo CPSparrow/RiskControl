@@ -9,7 +9,13 @@
 
 from pydantic import BaseModel, Field
 
-from .enums import ModelResultType, ReviewPriority, RiskLevel, RuleTargetLevel
+from .enums import (
+    HitRuleSeverity,
+    ModelResultType,
+    ReviewPriority,
+    RiskLevel,
+    RuleTargetLevel,
+)
 
 
 class HitRule(BaseModel):
@@ -17,7 +23,7 @@ class HitRule(BaseModel):
 
     rule_code: str = Field(description="规则编码")
     rule_name: str = Field(description="规则名称")
-    severity: str | None = Field(
+    severity: HitRuleSeverity | None = Field(
         default=None, description="风险严重程度：提示/关注/高风险"
     )
     target_level: RuleTargetLevel | None = Field(
