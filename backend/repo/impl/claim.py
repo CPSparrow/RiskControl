@@ -25,9 +25,24 @@ class SQLClaimRepo:
         super().__init__()
         self._s = session
 
+    def _get_account_name_map(self, account_ids: set[str]) -> dict[str, str]:
+        if not account_ids:
+            return {}
+        rows = self._s.execute(
+            select(m.AccountModel.id, m.AccountModel.display_name).where(
+                m.AccountModel.id.in_(account_ids)
+            )
+        ).all()
+        return {row[0]: row[1] for row in rows}
+
     def get(self, claim_id: str) -> Claim | None:
         row = self._s.get(m.ClaimModel, claim_id)
-        return claim_from_row(row) if row else None
+        if not row:
+            return None
+        name_map = self._get_account_name_map(
+            {row.created_by} if row.created_by else set()
+        )
+        return claim_from_row(row, account_name_map=name_map)
 
     def find(
         self,
@@ -61,11 +76,11 @@ class SQLClaimRepo:
             .all()
         )
 
-        claims = [claim_from_row(r) for r in rows]
-        if not claims:
-            return claims, total
+        if not rows:
+            return [], total
 
-        claim_ids = [c.claim_id for c in claims]
+        claim_ids = [r.id for r in rows]
+        creator_ids: set[str] = {r.created_by for r in rows if r.created_by}
 
         # 批量加载最新提交：一次 JOIN 查询替代 N 次单独 SELECT
         max_sub = (
@@ -89,8 +104,17 @@ class SQLClaimRepo:
             .all()
         )
 
+        for r in latest_rows:
+            if r.created_by:
+                creator_ids.add(r.created_by)
+
+        name_map = self._get_account_name_map(creator_ids)
+
+        claims = [claim_from_row(r, account_name_map=name_map) for r in rows]
+
         latest_map = {
-            row.claim_id: submission_summary_from_row(row) for row in latest_rows
+            row.claim_id: submission_summary_from_row(row, account_name_map=name_map)
+            for row in latest_rows
         }
 
         if overall_level is not None:
@@ -118,7 +142,9 @@ class SQLClaimRepo:
             .scalars()
             .all()
         )
-        return [claim_from_row(r) for r in rows]
+        creator_ids = {r.created_by for r in rows if r.created_by}
+        name_map = self._get_account_name_map(creator_ids)
+        return [claim_from_row(r, account_name_map=name_map) for r in rows]
 
     def save(self, claim: Claim) -> Claim:
         row = m.ClaimModel(
@@ -147,7 +173,10 @@ class SQLClaimRepo:
         merged = self._s.merge(row)
         self._s.flush()
         self._s.refresh(merged)
-        return claim_from_row(merged)
+        name_map = self._get_account_name_map(
+            {merged.created_by} if merged.created_by else set()
+        )
+        return claim_from_row(merged, account_name_map=name_map)
 
     def count_by_status(self) -> dict[ProcessStatus, int]:
         rows = self._s.execute(
@@ -168,9 +197,24 @@ class SQLSubmissionRepo:
         super().__init__()
         self._s = session
 
+    def _get_account_name_map(self, account_ids: set[str]) -> dict[str, str]:
+        if not account_ids:
+            return {}
+        rows = self._s.execute(
+            select(m.AccountModel.id, m.AccountModel.display_name).where(
+                m.AccountModel.id.in_(account_ids)
+            )
+        ).all()
+        return {row[0]: row[1] for row in rows}
+
     def get(self, submission_id: str) -> Submission | None:
         row = self._s.get(m.SubmissionModel, submission_id)
-        return self._build_submission(row) if row else None
+        if not row:
+            return None
+        name_map = self._get_account_name_map(
+            {row.created_by} if row.created_by else set()
+        )
+        return self._build_submission(row, account_name_map=name_map)
 
     def get_latest_by_claim(self, claim_id: str) -> Submission | None:
         row = self._s.execute(
@@ -179,7 +223,12 @@ class SQLSubmissionRepo:
             .order_by(m.SubmissionModel.submission_no.desc())
             .limit(1)
         ).scalar_one_or_none()
-        return self._build_submission(row) if row else None
+        if not row:
+            return None
+        name_map = self._get_account_name_map(
+            {row.created_by} if row.created_by else set()
+        )
+        return self._build_submission(row, account_name_map=name_map)
 
     def find_by_claim(self, claim_id: str) -> list[Submission]:
         rows = (
@@ -191,7 +240,9 @@ class SQLSubmissionRepo:
             .scalars()
             .all()
         )
-        return [self._build_submission(r) for r in rows]
+        account_ids = {row.created_by for row in rows if row.created_by}
+        name_map = self._get_account_name_map(account_ids)
+        return [self._build_submission(r, account_name_map=name_map) for r in rows]
 
     def save(self, submission: Submission) -> Submission:
         row = m.SubmissionModel(
@@ -215,7 +266,10 @@ class SQLSubmissionRepo:
         )
         self._s.merge(row)
         self._s.flush()
-        return self._build_submission(row)
+        name_map = self._get_account_name_map(
+            {submission.created_by} if submission.created_by else set()
+        )
+        return self._build_submission(row, account_name_map=name_map)
 
     def count_by_risk_level(self) -> dict[RiskLevel, int]:
         subq = (
@@ -238,7 +292,11 @@ class SQLSubmissionRepo:
         ).all()
         return {cast(RiskLevel, row[0]): row[1] for row in rows}
 
-    def _build_submission(self, row: m.SubmissionModel) -> Submission:
+    def _build_submission(
+        self,
+        row: m.SubmissionModel,
+        account_name_map: dict[str, str] | None = None,
+    ) -> Submission:
         lines = (
             self._s.execute(
                 select(m.ClaimLineModel).where(m.ClaimLineModel.submission_id == row.id)
@@ -252,6 +310,11 @@ class SQLSubmissionRepo:
             submission_no=row.submission_no,
             created_at=row.created_at,
             created_by=row.created_by,
+            created_by_name=(
+                account_name_map.get(row.created_by)
+                if account_name_map and row.created_by
+                else None
+            ),
             line_count=row.line_count,
             overall_score=row.overall_score,
             overall_level=(

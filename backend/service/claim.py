@@ -85,6 +85,7 @@ def create_claim(
     applicant: ApplicantSummary,
     source_claim_no: str | None,
     created_by: str,
+    created_by_name: str | None = None,
     lines: list[ClaimLineCreate],
 ) -> Claim:
     """创建案件和首次提交，调用风险模块并回填结果。
@@ -104,6 +105,7 @@ def create_claim(
         source_claim_no=source_claim_no,
         applicant=applicant,
         created_by=created_by,
+        created_by_name=created_by_name,
         process_status=ProcessStatus.PENDING_REVIEW,
         decision_summary=DecisionSummary.UNDECIDED,
         payment_status=PaymentStatus.NOT_APPLICABLE,
@@ -118,6 +120,7 @@ def create_claim(
         submission_no=1,
         created_at=now,
         created_by=created_by,
+        created_by_name=created_by_name,
         line_count=len(claim_lines),
         lines=claim_lines,
     )
@@ -139,6 +142,7 @@ def create_claim(
         submission_no=1,
         created_at=now,
         created_by=created_by,
+        created_by_name=created_by_name,
         line_count=len(claim_lines),
         overall_score=submission.risk_result.overall_score,
         overall_level=submission.risk_result.overall_level,
@@ -156,6 +160,7 @@ def resubmit_claim(
     *,
     claim_id: str,
     created_by: str,
+    created_by_name: str | None = None,
     lines: list[ClaimLineCreate],
 ) -> Submission:
     """对待补件案件创建新提交版本。
@@ -183,6 +188,7 @@ def resubmit_claim(
         submission_no=new_submission_no,
         created_at=now,
         created_by=created_by,
+        created_by_name=created_by_name,
         line_count=len(claim_lines),
         lines=claim_lines,
     )
@@ -207,6 +213,7 @@ def resubmit_claim(
         submission_no=new_submission_no,
         created_at=now,
         created_by=created_by,
+        created_by_name=created_by_name,
         line_count=len(claim_lines),
         overall_score=submission.risk_result.overall_score,
         overall_level=submission.risk_result.overall_level,
@@ -245,6 +252,8 @@ def get_claim_detail(
                 submission_id=s.submission_id,
                 submission_no=s.submission_no,
                 created_at=s.created_at,
+                created_by=s.created_by,
+                created_by_name=s.created_by_name,
                 line_count=s.line_count,
                 overall_score=s.overall_score,
                 overall_level=s.overall_level,
@@ -266,6 +275,8 @@ def get_claim_detail(
             submission_id=latest.submission_id,
             submission_no=latest.submission_no,
             created_at=latest.created_at,
+            created_by=latest.created_by,
+            created_by_name=latest.created_by_name,
             line_count=latest.line_count,
             overall_score=latest.overall_score,
             overall_level=latest.overall_level,

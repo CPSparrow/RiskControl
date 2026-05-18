@@ -79,3 +79,28 @@ def print_json(label: str, obj):
     """格式化输出 JSON 以供人工审查。"""
     print(f"--- {label} ---")
     print(json.dumps(obj, ensure_ascii=False, indent=2))
+
+
+def run_tests(scope: dict) -> int:
+    """自动发现并运行当前模块中所有 test_* 函数。
+
+    用法（放在模块末尾）：
+        if __name__ == "__main__":
+            import sys
+            from _helpers import run_tests
+            sys.exit(run_tests(globals()))
+    """
+    failed = 0
+    for name, fn in sorted(scope.items()):
+        if name.startswith("test_") and callable(fn):
+            try:
+                fn()
+                print(f"✓ {name}")
+            except AssertionError as e:
+                print(f"✗ {name}: {e}")
+                failed += 1
+            except Exception as e:
+                print(f"✗ {name}: {type(e).__name__}: {e}")
+                failed += 1
+    print(f"\n{'✓ 全部通过' if failed == 0 else f'✗ {failed} 个失败'}")
+    return failed

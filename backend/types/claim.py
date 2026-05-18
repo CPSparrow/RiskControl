@@ -37,6 +37,7 @@ class Claim(BaseModel):
     )
     applicant: ApplicantSummary = Field(description="申请人信息")
     created_by: str | None = Field(default=None, description="案件创建人 account_id")
+    created_by_name: str | None = Field(default=None, description="案件创建人显示姓名")
     process_status: ProcessStatus = Field(description="案件流程状态")
     decision_summary: DecisionSummary = Field(
         description="案件结果摘要，由明细裁决自动汇总"

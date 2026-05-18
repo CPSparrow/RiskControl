@@ -122,12 +122,20 @@ def claim_line_from_row(row: m.ClaimLineModel) -> ClaimLine:
     )
 
 
-def submission_summary_from_row(row: m.SubmissionModel) -> SubmissionSummary:
+def submission_summary_from_row(
+    row: m.SubmissionModel,
+    account_name_map: dict[str, str] | None = None,
+) -> SubmissionSummary:
     return SubmissionSummary(
         submission_id=row.id,
         submission_no=row.submission_no,
         created_at=row.created_at,
         created_by=row.created_by,
+        created_by_name=(
+            account_name_map.get(row.created_by)
+            if account_name_map and row.created_by
+            else None
+        ),
         line_count=row.line_count,
         overall_score=row.overall_score,
         overall_level=cast(RiskLevel, row.overall_level) if row.overall_level else None,
@@ -136,13 +144,21 @@ def submission_summary_from_row(row: m.SubmissionModel) -> SubmissionSummary:
     )
 
 
-def claim_from_row(row: m.ClaimModel) -> Claim:
+def claim_from_row(
+    row: m.ClaimModel,
+    account_name_map: dict[str, str] | None = None,
+) -> Claim:
     return Claim(
         claim_id=row.id,
         claim_no=row.claim_no,
         source_claim_no=row.source_claim_no,
         applicant=applicant_from_row(row.applicant),
         created_by=row.created_by,
+        created_by_name=(
+            account_name_map.get(row.created_by)
+            if account_name_map and row.created_by
+            else None
+        ),
         process_status=cast(ProcessStatus, row.process_status),
         decision_summary=row.decision_summary,  # type: ignore[arg-type]
         payment_status=cast(PaymentStatus, row.payment_status),

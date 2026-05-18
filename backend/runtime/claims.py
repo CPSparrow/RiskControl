@@ -127,6 +127,7 @@ def route_create(
             ),
             source_claim_no=body.source_claim_no,
             created_by=user.account_id,
+            created_by_name=user.display_name,
             lines=[
                 ClaimLineCreate(
                     sub_amt=ln.sub_amt,
@@ -235,6 +236,7 @@ def route_resubmit(
             risk=NullRiskPort(),
             claim_id=claim_id,
             created_by=user.account_id,
+            created_by_name=user.display_name,
             lines=[
                 ClaimLineCreate(
                     sub_amt=ln.sub_amt,

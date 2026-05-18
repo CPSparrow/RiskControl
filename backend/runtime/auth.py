@@ -45,12 +45,15 @@ def route_login(body: LoginBody, db: Session = Depends(get_db)):
         display_name=result.display_name,
     )
 
-    response = ok(result.model_dump())
+    data = {**result.model_dump(), "token": token}
+    response = ok(data)
     response.set_cookie(
         key="session_token",
         value=token,
         httponly=True,
         max_age=86400,
+        samesite="lax",
+        path="/",
     )
     return response
 

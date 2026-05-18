@@ -4,7 +4,7 @@ POST /api/claims/{id}/resubmissions   补件重提
 完整路径: 创建 → 全部拒付 → 补件 → 二次审核通过
 """
 
-from _helpers import curl, login, ok
+from _helpers import curl, login, ok, run_tests
 
 
 def test_resubmit_then_review():
@@ -21,7 +21,9 @@ def test_resubmit_then_review():
     })
     ok(status, resp, "创建案件")
     claim_id = resp["data"]["claim_id"]
-    print(f"  创建案件: {claim_id}")
+    assert resp["data"]["created_by_name"] == "系统管理员", \
+        f"创建时缺少 created_by_name: {resp['data'].get('created_by_name')}"
+    print(f"  创建案件: {claim_id} created_by_name={resp['data']['created_by_name']}")
 
     # 2. 获取明细
     status, resp, _ = curl("GET", f"/api/claims/{claim_id}/lines", cookie=token)
@@ -52,7 +54,8 @@ def test_resubmit_then_review():
     # 4. 验证案件变为待补件
     status, resp, _ = curl("GET", f"/api/claims/{claim_id}", cookie=token)
     ok(status, resp, "案件详情")
-    assert resp["data"]["process_status"] == "待补件", f"实际状态: {resp['data']['process_status']}"
+    assert resp["data"]["process_status"] == "待补件", \
+        f"实际状态: {resp['data']['process_status']}"
     print(f"  案件状态: {resp['data']['process_status']}")
 
     # 5. 补件重提
@@ -69,8 +72,12 @@ def test_resubmit_then_review():
     ok(status, resp, "补件重提")
     new_sub = resp["data"]
     assert new_sub["submission_no"] == 2
+    assert new_sub["created_by"], "补件提交缺少 created_by"
+    assert new_sub["created_by_name"] == "系统管理员", \
+        f"补件 created_by_name: {new_sub.get('created_by_name')}"
     new_submission_id = new_sub["submission_id"]
-    print(f"  补件: submission_no={new_sub['submission_no']}")
+    print(f"  补件: submission_no={new_sub['submission_no']} "
+          f"created_by_name={new_sub['created_by_name']}")
 
     # 6. 二次审核通过
     status, resp, _ = curl("GET", f"/api/claims/{claim_id}/lines", cookie=token)
@@ -97,24 +104,15 @@ def test_resubmit_then_review():
     status, resp, _ = curl("GET", f"/api/claims/{claim_id}", cookie=token)
     ok(status, resp, "最终状态")
     final_status = resp["data"]["process_status"]
-    print(f"  最终状态: {final_status}")
+    # 验证提交历史中的 created_by_name
+    for item in resp["data"]["submission_history"]:
+        assert item.get("created_by_name"), \
+            f"提交历史 #{item['submission_no']} 缺少 created_by_name"
+    print(f"  最终状态: {final_status} | 提交历史: {len(resp['data']['submission_history'])} 条")
     assert final_status in ("已通过", "已完成"), f"预期已通过/已完成, 实际 {final_status}"
 
 
 if __name__ == "__main__":
     import sys
-
-    failed = 0
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            try:
-                fn()
-                print(f"✓ {name}")
-            except AssertionError as e:
-                print(f"✗ {name}: {e}")
-                failed += 1
-            except Exception as e:
-                print(f"✗ {name}: {type(e).__name__}: {e}")
-                failed += 1
-    print(f"\n{'✓ 全部通过' if failed == 0 else f'✗ {failed} 个失败'}")
-    sys.exit(failed)
+    from _helpers import run_tests
+    sys.exit(run_tests(globals()))

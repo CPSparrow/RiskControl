@@ -45,18 +45,5 @@ def test_distribution_endpoints():
 
 if __name__ == "__main__":
     import sys
-
-    failed = 0
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            try:
-                fn()
-                print(f"✓ {name}")
-            except AssertionError as e:
-                print(f"✗ {name}: {e}")
-                failed += 1
-            except Exception as e:
-                print(f"✗ {name}: {type(e).__name__}: {e}")
-                failed += 1
-    print(f"\n{'✓ 全部通过' if failed == 0 else f'✗ {failed} 个失败'}")
-    sys.exit(failed)
+    from _helpers import run_tests
+    sys.exit(run_tests(globals()))

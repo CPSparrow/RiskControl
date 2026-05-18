@@ -7,7 +7,7 @@ PUT    /api/admin/accounts/{id}/password 重置密码
 DELETE /api/admin/accounts/{id}       删除账户
 """
 
-from _helpers import curl, fail, login, ok
+from _helpers import curl, fail, login, ok, run_tests
 
 
 def _unique_suffix() -> str:
@@ -104,6 +104,46 @@ def test_toggle_account_status():
     print("  重新启用成功")
 
 
+def test_reset_password():
+    """管理员重置其他用户密码后新密码可登录。"""
+    token = login()
+    uname = f"rst_{_unique_suffix()}"
+
+    # 创建账户
+    status, resp, _ = curl("POST", "/api/admin/accounts", cookie=token, data={
+        "username": uname,
+        "display_name": "重置密码测试",
+        "role": "entry_clerk",
+        "password": "pass123456",
+    })
+    ok(status, resp, "创建账户")
+    account_id = resp["data"]["account_id"]
+
+    # 旧密码可登录
+    old_token = login(uname, "pass123456")
+    assert old_token, "旧密码登录失败"
+
+    # 管理员重置密码
+    status, resp, _ = curl(
+        "PUT", f"/api/admin/accounts/{account_id}/password", cookie=token,
+        data={"new_password": "resetPass88"},
+    )
+    assert status == 200, f"重置密码失败: {resp}"
+    assert resp["code"] == 0
+
+    # 旧密码失效
+    status, resp, _ = curl("POST", "/api/auth/login", data={
+        "username": uname,
+        "password": "pass123456",
+    })
+    fail(status, resp, 401, "旧密码失效")
+
+    # 新密码可登录
+    new_token = login(uname, "resetPass88")
+    assert new_token, "新密码登录失败"
+    print("✓ test_reset_password")
+
+
 def test_delete_account():
     """删除账户后不可恢复。"""
     token = login()
@@ -145,18 +185,5 @@ def test_non_admin_cannot_access():
 
 if __name__ == "__main__":
     import sys
-
-    failed = 0
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            try:
-                fn()
-                print(f"✓ {name}")
-            except AssertionError as e:
-                print(f"✗ {name}: {e}")
-                failed += 1
-            except Exception as e:
-                print(f"✗ {name}: {type(e).__name__}: {e}")
-                failed += 1
-    print(f"\n{'✓ 全部通过' if failed == 0 else f'✗ {failed} 个失败'}")
-    sys.exit(failed)
+    from _helpers import run_tests
+    sys.exit(run_tests(globals()))

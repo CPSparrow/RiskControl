@@ -5,7 +5,7 @@
 
 from collections.abc import Generator
 
-from fastapi import Cookie, Depends, HTTPException
+from fastapi import Cookie, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
 from ..repo.database import SessionLocal
@@ -27,11 +27,16 @@ def get_db() -> Generator[Session, None, None]:
 
 def get_current_user(
     session_token: str | None = Cookie(default=None),
+    authorization: str | None = Header(default=None),
 ) -> session_store.Session:
-    """从 cookie 中提取 session，校验有效性，返回当前用户信息。"""
-    if session_token is None:
+    """从 cookie 或 Authorization header 提取 session，校验有效性，返回当前用户信息。"""
+    token = session_token
+    if token is None and authorization:
+        if authorization.startswith("Bearer "):
+            token = authorization[7:]
+    if token is None:
         raise HTTPException(status_code=401, detail="未登录")
-    s = session_store.get(session_token)
+    s = session_store.get(token)
     if s is None:
         raise HTTPException(status_code=401, detail="登录已过期")
     return s

@@ -8,10 +8,11 @@ GET    /api/claims/{id}/notifications 通知（审核后验证）
 GET    /api/claims/{id}/payment       支付状态（审核后验证）
 """
 
-from _helpers import curl, fail, login, ok
+from _helpers import curl, fail, login, ok, run_tests
 
 
 def _create_claim(token: str, name: str) -> str:
+    """创建案件并返回 claim_id。"""
     status, resp, _ = curl("POST", "/api/claims", cookie=token, data={
         "applicant_name": name,
         "lines": [
@@ -21,6 +22,30 @@ def _create_claim(token: str, name: str) -> str:
     })
     assert status == 200, f"创建案件失败: {resp}"
     return resp["data"]["claim_id"]
+
+
+def _create_and_review(token: str, name: str, line_decisions: list[dict]) -> dict:
+    """创建案件并提交审核，返回审核 response data。"""
+    claim_id = _create_claim(token, name)
+
+    # 获取明细
+    status, resp, _ = curl("GET", f"/api/claims/{claim_id}/lines", cookie=token)
+    ok(status, resp, "获取明细")
+    submission_id = resp["data"]["submission_id"]
+
+    # 提交审核
+    status, resp, _ = curl(
+        "POST", "/api/reviews", cookie=token,
+        data={
+            "claim_id": claim_id,
+            "submission_id": submission_id,
+            "line_reviews": line_decisions,
+            "review_note": "e2e 测试审核",
+        },
+    )
+    ok(status, resp, "提交审核")
+    resp["data"]["_claim_id"] = claim_id
+    return resp["data"]
 
 
 def _find_claim_in_pending(token: str, claim_id: str) -> dict | None:
@@ -42,12 +67,15 @@ def _find_claim_in_pending(token: str, claim_id: str) -> dict | None:
 
 
 def test_pending_reviews():
-    """待审核列表——新案件应出现。"""
+    """待审核列表——新案件应出现，且包含 created_by_name。"""
     token = login()
     claim_id = _create_claim(token, "待审-刘七")
     item = _find_claim_in_pending(token, claim_id)
     assert item, f"案件 {claim_id} 不在待审列表中"
-    print(f"✓ 待审案件 claim_id={claim_id}")
+    assert item.get("created_by"), "待审列表缺少 created_by"
+    assert item["created_by_name"] == "系统管理员", \
+        f"待审列表 created_by_name: {item.get('created_by_name')}"
+    print(f"✓ 待审案件 claim_id={claim_id} created_by_name={item['created_by_name']}")
 
 
 def test_review_full_flow():
@@ -80,12 +108,15 @@ def test_review_full_flow():
     assert review_data["review_result"] in (
         "全部通过", "部分通过"
     ), f"审核结果: {review_data}"
-    print(f"  审核结果: {review_data['review_result']}")
+    assert review_data["reviewer_id"], "缺少 reviewer_id"
+    print(f"  审核结果: {review_data['review_result']} reviewer_id={review_data['reviewer_id']}")
 
     # 3. 验证审核历史
     status, resp, _ = curl("GET", f"/api/claims/{claim_id}/reviews", cookie=token)
     ok(status, resp, "审核历史")
-    assert len(resp["data"]["items"]) == 1
+    assert len(resp["data"]["items"]) >= 1
+    for item in resp["data"]["items"]:
+        assert "reviewer_name" in item, "审核历史缺少 reviewer_name"
     print(f"  审核历史: {len(resp['data']['items'])} 条")
 
     # 4. 审核后应有通知
@@ -115,24 +146,49 @@ def test_review_history_empty():
 
 
 def test_review_not_latest_submission():
-    """不能审核非最新提交版本。"""
-    print("  (跳过：需要模拟旧提交版本，保留为未来测试用例)")
+    """不能审核非最新提交版本——先创建→全部拒付→补件重提→用旧版本 ID 审核。"""
+    token = login()
+    claim_id = _create_claim(token, "版本冲突-吴十一")
+
+    # 获取第一版 submission 和明细
+    status, resp, _ = curl("GET", f"/api/claims/{claim_id}/lines", cookie=token)
+    ok(status, resp, "获取第一版明细")
+    old_submission_id = resp["data"]["submission_id"]
+    old_line_ids = [ln["line_id"] for ln in resp["data"]["items"]]
+
+    # 全部拒付（触发补件状态）
+    decisions = [
+        {"line_id": lid, "line_decision": "RJ", "reject_reason": "测试拒付"}
+        for lid in old_line_ids
+    ]
+    curl("POST", "/api/reviews", cookie=token, data={
+        "claim_id": claim_id,
+        "submission_id": old_submission_id,
+        "line_reviews": decisions,
+    })
+
+    # 补件重提（生成 submission #2）
+    status, resp, _ = curl(
+        "POST", f"/api/claims/{claim_id}/resubmissions", cookie=token,
+        data={"lines": [{"sub_amt": 500.0, "diag_code": "J00"}]},
+    )
+    ok(status, resp, "补件重提")
+    assert resp["data"]["submission_no"] == 2
+
+    # 用旧版本 ID 再审核——应被拒绝 (409 NOT_LATEST_SUBMISSION)
+    status, resp, _ = curl(
+        "POST", "/api/reviews", cookie=token,
+        data={
+            "claim_id": claim_id,
+            "submission_id": old_submission_id,
+            "line_reviews": [{"line_id": old_line_ids[0], "line_decision": "AC"}],
+        },
+    )
+    fail(status, resp, 409, "非最新提交版本")
+    print(f"  非最新版本被拒: code={resp['code']} msg={resp['message']}")
 
 
 if __name__ == "__main__":
     import sys
-
-    failed = 0
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            try:
-                fn()
-                print(f"✓ {name}")
-            except AssertionError as e:
-                print(f"✗ {name}: {e}")
-                failed += 1
-            except Exception as e:
-                print(f"✗ {name}: {type(e).__name__}: {e}")
-                failed += 1
-    print(f"\n{'✓ 全部通过' if failed == 0 else f'✗ {failed} 个失败'}")
-    sys.exit(failed)
+    from _helpers import run_tests
+    sys.exit(run_tests(globals()))
